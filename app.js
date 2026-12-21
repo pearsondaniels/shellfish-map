@@ -36,12 +36,24 @@
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   }).addTo(map);
-  const onScheme = () => { if (beachLayer) beachLayer.eachLayer((m) => m.setStyle(markerStyle(m.options._kind))); };
+  const onScheme = () => {
+    if (crabLayer) crabLayer.eachLayer((l) => l.setStyle(areaStyle({ open: l.options._open })));
+  };
   if (dark.addEventListener) dark.addEventListener('change', onScheme); else dark.addListener(onScheme);
   map.createPane('beaches').style.zIndex = 450;
   map.on('zoomend', () => { if (beachLayer) beachLayer.eachLayer((m) => m.setStyle(markerStyle(m.options._kind))); });
 
   let crabBounds = null;
+  let crabLayer = null;
+
+  // Boundary lines contrast with the fill so neighbouring areas stay distinct:
+  // white over the dark basemap, navy over the light one.
+  function areaStyle(st) {
+    const edge = dark.matches ? 'rgba(255,255,255,0.9)' : 'rgba(14,34,56,0.8)';
+    return st && st.open
+      ? { color: edge, weight: 1.6, fillColor: COLORS.crab, fillOpacity: 0.55, _open: true }
+      : { color: edge, weight: 1.2, opacity: 0.55, fillColor: '#788AA0', fillOpacity: 0.22, dashArray: '5 4', _open: false };
+  }
   let openBounds = null;
   let beachLayer = null;
   const markersByKey = new Map();
@@ -101,12 +113,7 @@
       const home = (cfg.regions || []).find((r) => r.home);
 
       const layer = L.geoJSON(geo, {
-        style: (f) => {
-          const st = statuses.get(f.properties.AreaName);
-          return st && st.open
-            ? { color: COLORS.crab, weight: 2, fillColor: COLORS.crab, fillOpacity: 0.55 }
-            : { color: '#7D8FA6', weight: 1.2, fillColor: '#788AA0', fillOpacity: 0.22, dashArray: '4 3' };
-        },
+        style: (f) => areaStyle(statuses.get(f.properties.AreaName)),
         onEachFeature: (f, lyr) => {
           const a = byId.get(f.properties.AreaName);
           if (!a) return;
@@ -114,6 +121,7 @@
           a._layer = lyr;
         }
       }).addTo(map);
+      crabLayer = layer;
       crabBounds = L.latLngBounds([]);
       for (const a of cfg.areas) if (a._layer && (!home || a.region === home.id)) crabBounds.extend(a._layer.getBounds());
       if (!crabBounds.isValid()) crabBounds = layer.getBounds();
