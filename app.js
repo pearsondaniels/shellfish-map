@@ -1,0 +1,372 @@
+/* Puget Sound shellfish map. Plain JS, no build step. */
+(function () {
+  'use strict';
+
+  const SEATTLE = [47.6062, -122.3321];
+  const TZ = 'America/Los_Angeles';
+  const COUNTIES = ['King', 'Kitsap', 'Snohomish', 'Island', 'Pierce', 'Jefferson', 'Mason'];
+  const BEACH_LAYER = 'https://services8.arcgis.com/rGGrs6HCnw87OFOT/ArcGIS/rest/services/Recreational_Shellfish_Beaches/FeatureServer/0';
+  const DOH_MAP = 'https://fortress.wa.gov/doh/biotoxin/biotoxin.html';
+  const CRAB_PAGE = 'https://wdfw.wa.gov/fishing/shellfishing-regulations/crab';
+  const COLORS = { crab: '#F28A3C', clam: '#4FD1B8', closed: '#8592A3', tox: '#E5484D', navy: '#0E2238' };
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const dark = window.matchMedia('(prefers-color-scheme: dark)');
+
+  /* ---------- dates (always Pacific) ---------- */
+  function todayPacific() {
+    // en-CA formats as YYYY-MM-DD
+    return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  }
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function fmtYMD(ymd, withYear) {
+    const [y, m, d] = ymd.split('-').map(Number);
+    return MONTHS[m - 1] + ' ' + d + (withYear ? ', ' + y : '');
+  }
+  function fmtClock(hh, mm) {
+    const h = hh % 12 || 12;
+    return h + ':' + String(mm).padStart(2, '0') + (hh < 12 ? ' AM' : ' PM');
+  }
+
+  /* ---------- map ---------- */
+  const map = L.map('map', { zoomControl: true, attributionControl: true, tap: true }).setView([47.6, -122.55], 9);
+  // OSM standard tiles (CARTO's free basemaps now require an API key). Dark mode darkens them with a CSS filter.
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(map);
+  const onScheme = () => { if (beachLayer) beachLayer.eachLayer((m) => m.setStyle(markerStyle(m.options._kind))); };
+  if (dark.addEventListener) dark.addEventListener('change', onScheme); else dark.addListener(onScheme);
+  map.createPane('beaches').style.zIndex = 450;
+
+  let crabBounds = null;
+  let openBounds = null;
+  let beachLayer = null;
+  const markersByKey = new Map();
+
+  /* ---------- crab ---------- */
+  function crabStatus(area, cfg, today) {
+    for (const w of area.windows) {
+      if (today >= w.from && today <= w.to) {
+        return { open: true, label: 'Open', detail: 'Through ' + fmtYMD(w.to, true), end: fmtYMD(w.to, true), note: w.note || '' };
+      }
+    }
+    const next = area.windows.filter((w) => w.from > today).sort((a, b) => (a.from < b.from ? -1 : 1))[0];
+    if (next) return { open: false, label: 'Closed', detail: 'Opens ' + fmtYMD(next.from), end: '—', note: next.note || '' };
+    if (today >= cfg.checkWdfwFrom) return { open: false, label: 'Check WDFW', detail: 'Summer dates may be out', end: '—', note: '' };
+    if (today > cfg.lastConfiguredDate) return { open: false, label: 'Closed until summer', detail: 'Dates usually set in June', end: '—', note: '' };
+    return { open: false, label: 'Closed', detail: 'Closed for ' + cfg.season.toLowerCase(), end: '—', note: '' };
+  }
+
+  async function loadCrab() {
+    const errBox = $('crab-error');
+    errBox.hidden = true;
+    try {
+      const [cfg, geo] = await Promise.all([getJSON('data/crab-seasons.json'), getJSON('data/crab-areas.geojson')]);
+      const today = todayPacific();
+      const byId = new Map(cfg.areas.map((a) => [a.id, a]));
+      const statuses = new Map(cfg.areas.map((a) => [a.id, crabStatus(a, cfg, today)]));
+      const openCount = [...statuses.values()].filter((s) => s.open).length;
+      $('crab-sub').textContent = cfg.season + ' · ' + openCount + ' of ' + cfg.areas.length + ' areas open today';
+
+      const layer = L.geoJSON(geo, {
+        style: (f) => {
+          const st = statuses.get(f.properties.AreaName);
+          return st && st.open
+            ? { color: COLORS.crab, weight: 2, fillColor: COLORS.crab, fillOpacity: 0.55 }
+            : { color: '#7D8FA6', weight: 1.2, fillColor: '#788AA0', fillOpacity: 0.22, dashArray: '4 3' };
+        },
+        onEachFeature: (f, lyr) => {
+          const a = byId.get(f.properties.AreaName);
+          if (!a) return;
+          lyr.bindPopup(() => crabPopup(a, f.properties.AreaTitle, statuses.get(a.id)));
+          a._layer = lyr;
+        }
+      }).addTo(map);
+      crabBounds = layer.getBounds();
+
+      for (const a of cfg.areas) {
+        const st = statuses.get(a.id);
+        L.tooltip({ permanent: true, direction: 'center', className: 'area-label' + (st.open ? ' open' : ''), interactive: false })
+          .setLatLng(a.label).setContent(esc(a.id + ' ' + a.short)).addTo(map);
+      }
+
+      const list = $('crab-list');
+      list.innerHTML = '';
+      for (const a of cfg.areas) {
+        const st = statuses.get(a.id);
+        const li = document.createElement('li');
+        li.className = 'card' + (st.open ? ' open' : '');
+        li.innerHTML = '<div class="num">' + esc(a.id) + ' · ' + esc(a.short) + '</div>' +
+          '<div class="st">' + esc(st.label) + '</div>' +
+          '<div class="note">' + esc(st.note || st.detail) + '</div>';
+        li.addEventListener('click', () => {
+          if (!a._layer) return;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          map.fitBounds(a._layer.getBounds(), { padding: [20, 20] });
+          a._layer.openPopup();
+        });
+        list.appendChild(li);
+      }
+      if (location.hash === '#crab') map.fitBounds(crabBounds, { padding: [10, 10] });
+      else if (!openBounds) map.fitBounds(crabBounds, { padding: [10, 10] });
+    } catch (e) {
+      showError(errBox, 'Crab areas failed to load (' + e.message + ').', loadCrab);
+    }
+  }
+
+  function crabPopup(a, title, st) {
+    return '<b class="title">Area ' + esc(a.id) + ' · ' + esc(a.short) + '</b>' +
+      '<div style="font-size:12px;opacity:.75">' + esc(title) + '</div>' +
+      '<div style="margin-top:5px"><span class="pill" style="background:' + (st.open ? COLORS.crab : '#B8C2CF') + '">' + esc(st.label) + '</span></div>' +
+      (st.note ? '<div style="margin-top:4px"><b>' + esc(st.note) + '</b></div>' : '') +
+      '<div style="margin-top:4px">Season end: ' + esc(st.end) + '</div>' +
+      '<div class="pl"><a href="' + CRAB_PAGE + '" target="_blank" rel="noopener">WDFW crab rules</a></div>';
+  }
+
+  /* ---------- beaches ---------- */
+  const KEEP_UPPER = new Set(['SP', 'CP', 'DNR', 'OMH', 'WDFW', 'DFW', 'NWR', 'USFWS', 'US', 'II', 'III']);
+  const SMALL = new Set(['of', 'the', 'and', 'at', 'on', 'to', 'in', 'by']);
+  function titleCase(name) {
+    let first = true;
+    return String(name).replace(/[A-Za-z][A-Za-z']*/g, (w) => {
+      const up = w.toUpperCase();
+      const lo = w.toLowerCase();
+      let out;
+      if (KEEP_UPPER.has(up)) out = up;
+      else if (!first && SMALL.has(lo)) out = lo;
+      else if (/^mc./.test(lo)) out = 'Mc' + lo[2].toUpperCase() + lo.slice(3);
+      else out = lo[0].toUpperCase() + lo.slice(1);
+      first = false;
+      return out;
+    });
+  }
+
+  // Worst row wins when the layer repeats a beach with different statuses.
+  const RANK = { open: 1, cond: 2, closed: 3, tox: 4 };
+  function kindOf(status) {
+    const s = String(status || '').trim().toLowerCase();
+    if (s === 'open') return 'open';
+    if (s === 'conditionally open') return 'cond';
+    if (s === 'closed') return 'tox';      // DOH closure (biotoxin / pollution)
+    return 'closed';                       // seasonal closed, unclassified, etc.
+  }
+  const KIND_LABEL = { open: 'Open', cond: 'Conditionally open', closed: 'Closed', tox: 'Closed' };
+
+  function markerStyle(kind) {
+    const edge = COLORS.navy;
+    switch (kind) {
+      case 'open': return { radius: 7, color: edge, weight: 1.5, fillColor: COLORS.clam, fillOpacity: 1, opacity: 1 };
+      case 'cond': return { radius: 6, color: COLORS.clam, weight: 2, fillColor: COLORS.clam, fillOpacity: 0.3, opacity: 0.9 };
+      case 'tox': return { radius: 4.5, color: edge, weight: 1, fillColor: COLORS.tox, fillOpacity: 0.85, opacity: 0.6 };
+      default: return { radius: 4, color: edge, weight: 1, fillColor: COLORS.closed, fillOpacity: 0.7, opacity: 0.5 };
+    }
+  }
+
+  function milesFromSeattle(lat, lon) {
+    const R = 3958.8, toR = Math.PI / 180;
+    const dLat = (lat - SEATTLE[0]) * toR, dLon = (lon - SEATTLE[1]) * toR;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(SEATTLE[0] * toR) * Math.cos(lat * toR) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  function mergeBeaches(features) {
+    const byKey = new Map();
+    for (const f of features) {
+      const a = f.attributes || {};
+      const lon = Number(a.Midx), lat = Number(a.Midy);
+      if (!a.BEACHNAME || !isFinite(lat) || !isFinite(lon)) continue;
+      const key = a.BEACHNAME + '|' + lat.toFixed(6) + '|' + lon.toFixed(6);
+      const kind = kindOf(a.DOHDFWStatus);
+      const species = String(a.PopupClosedFor || '').split(',').map((s) => s.trim()).filter((s) => s && !/^scallops?$/i.test(s));
+      let b = byKey.get(key);
+      if (!b) {
+        b = { key, raw: a.BEACHNAME, name: titleCase(a.BEACHNAME), county: a.COUNTYNAME, lat, lon, kind, status: a.DOHDFWStatus, species: new Set() };
+        byKey.set(key, b);
+      } else if (RANK[kind] > RANK[b.kind]) {
+        b.kind = kind; b.status = a.DOHDFWStatus;
+      }
+      species.forEach((s) => b.species.add(s));
+    }
+    const out = [...byKey.values()];
+    for (const b of out) {
+      b.species = [...b.species];
+      if (b.species.some((s) => /^all species$/i.test(s))) b.species = ['All species'];
+      b.miles = milesFromSeattle(b.lat, b.lon);
+    }
+    return out;
+  }
+
+  function beachPopup(b) {
+    const color = { open: COLORS.clam, cond: '#A6E8DB', closed: '#B8C2CF', tox: '#F29B9E' }[b.kind];
+    const apple = 'https://maps.apple.com/?ll=' + b.lat.toFixed(5) + ',' + b.lon.toFixed(5) + '&q=' + encodeURIComponent(b.name);
+    return '<b class="title">' + esc(b.name) + '</b>' +
+      '<div style="font-size:12px;opacity:.75">' + esc(b.county) + ' County · ' + b.miles.toFixed(0) + ' mi from Seattle</div>' +
+      '<div style="margin-top:5px"><span class="pill" style="background:' + color + '">' + esc(b.status || KIND_LABEL[b.kind]) + '</span></div>' +
+      (b.species.length ? '<div style="margin-top:4px">Closed for: ' + esc(b.species.join(', ')) + '</div>' : '') +
+      '<div class="pl"><a href="' + apple + '" target="_blank" rel="noopener">Directions</a>' +
+      '<a href="' + DOH_MAP + '" target="_blank" rel="noopener">DOH live map</a></div>';
+  }
+
+  async function loadBeaches() {
+    const errBox = $('beach-error');
+    errBox.hidden = true;
+    $('beach-updated').textContent = 'Loading beach status…';
+    const params = new URLSearchParams({
+      where: 'COUNTYNAME IN (' + COUNTIES.map((c) => "'" + c + "'").join(',') + ')',
+      outFields: 'BEACHNAME,COUNTYNAME,DOHDFWStatus,PopupClosedFor,Midx,Midy',
+      returnGeometry: 'false',
+      f: 'json'
+    });
+    const meta = getJSON(BEACH_LAYER + '?f=json').catch(() => null);
+    try {
+      const data = await getJSON(BEACH_LAYER + '/query?' + params.toString());
+      if (data.error) throw new Error(data.error.message || 'ArcGIS error');
+      if (!Array.isArray(data.features)) throw new Error('unexpected response');
+      const fetched = new Date();
+      const beaches = mergeBeaches(data.features);
+
+      if (beachLayer) beachLayer.remove();
+      markersByKey.clear();
+      beachLayer = L.layerGroup().addTo(map);
+      const order = ['closed', 'tox', 'cond', 'open'];   // open drawn last = on top
+      beaches.slice().sort((x, y) => order.indexOf(x.kind) - order.indexOf(y.kind)).forEach((b) => {
+        const m = L.circleMarker([b.lat, b.lon], Object.assign({ pane: 'beaches', _kind: b.kind }, markerStyle(b.kind)))
+          .bindPopup(() => beachPopup(b));
+        m.addTo(beachLayer);
+        markersByKey.set(b.key, m);
+      });
+
+      const open = beaches.filter((b) => b.kind === 'open' || b.kind === 'cond').sort((x, y) => x.miles - y.miles);
+      renderBeachList(open);
+      if (open.length) openBounds = L.latLngBounds(open.map((b) => [b.lat, b.lon]));
+
+      const when = fetched.toLocaleString('en-US', { timeZone: TZ, weekday: 'short', hour: 'numeric', minute: '2-digit' });
+      let line = 'Beach status updated ' + when + ' · ' + open.filter((b) => b.kind === 'open').length + ' open, ' +
+        open.filter((b) => b.kind === 'cond').length + ' conditional';
+      const m = await meta;
+      const edited = m && m.editingInfo && (m.editingInfo.dataLastEditDate || m.editingInfo.lastEditDate);
+      if (edited) line += ' · source data last changed ' + new Date(edited).toLocaleDateString('en-US', { timeZone: TZ, month: 'short', day: 'numeric' });
+      $('beach-updated').textContent = line;
+      if (location.hash === '#clams' && openBounds) map.fitBounds(openBounds, { padding: [20, 20] });
+    } catch (e) {
+      $('beach-updated').textContent = '';
+      showError(errBox, 'Beach status failed to load (' + e.message + '). Use the DOH map below.', loadBeaches);
+    }
+  }
+
+  function renderBeachList(open) {
+    const list = $('beach-list');
+    list.innerHTML = '';
+    if (!open.length) {
+      list.innerHTML = '<li class="empty">No open beaches in these counties right now.</li>';
+      return;
+    }
+    for (const b of open) {
+      const li = document.createElement('li');
+      li.innerHTML = '<i class="dot ' + (b.kind === 'open' ? 'dot-open' : 'dot-cond') + '"></i>' +
+        '<span class="nm"><b>' + esc(b.name) + '</b><small>' + esc(b.county) +
+        (b.kind === 'cond' ? ' · Conditionally open' : '') +
+        (b.species.length ? ' · closed for ' + esc(b.species.join(', ')) : '') + '</small></span>' +
+        '<span class="mi">' + b.miles.toFixed(0) + ' mi</span>';
+      li.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        map.setView([b.lat, b.lon], 13);
+        const m = markersByKey.get(b.key);
+        if (m) setTimeout(() => m.openPopup(), 250);
+      });
+      list.appendChild(li);
+    }
+  }
+
+  /* ---------- tides ---------- */
+  async function loadTides() {
+    const errBox = $('tides-error');
+    errBox.hidden = true;
+    const strip = $('tide-strip');
+    try {
+      const begin = todayPacific().replace(/-/g, '');
+      const url = 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&application=shellfish_map' +
+        '&station=9447130&begin_date=' + begin + '&range=336&datum=MLLW&time_zone=lst_ldt&interval=hilo&units=english&format=json';
+      const data = await getJSON(url);
+      if (data.error) throw new Error(data.error.message || 'NOAA error');
+      const lows = (data.predictions || []).filter((p) => p.type === 'L');
+      if (!lows.length) throw new Error('no predictions returned');
+      strip.innerHTML = '';
+      for (const p of lows) {
+        const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(p.t);
+        if (!m) continue;
+        const y = +m[1], mo = +m[2], d = +m[3], hh = +m[4], mm = +m[5];
+        const dow = DAYS[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()];
+        const v = parseFloat(p.v);
+        const div = document.createElement('div');
+        div.className = 'tide' + (v < 0 ? ' minus' : '');
+        div.innerHTML = '<div class="d">' + dow + ' ' + mo + '/' + d + '</div>' +
+          '<div class="t">' + fmtClock(hh, mm) + '</div>' +
+          '<div class="h">' + (v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' ft</div>';
+        div.title = (v < 0 ? 'Minus tide: ' : 'Low tide: ') + v.toFixed(2) + ' ft MLLW';
+        strip.appendChild(div);
+      }
+    } catch (e) {
+      strip.innerHTML = '';
+      showError(errBox, 'Tide predictions failed to load (' + e.message + ').', loadTides);
+    }
+  }
+
+  /* ---------- helpers ---------- */
+  async function getJSON(url) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 15000);
+    try {
+      const r = await fetch(url, { signal: ctrl.signal, cache: 'no-cache' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    } catch (e) {
+      if (e.name === 'AbortError') throw new Error('timed out');
+      throw e;
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  function showError(box, msg, retry) {
+    box.innerHTML = '';
+    box.appendChild(document.createTextNode(msg));
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Retry';
+    btn.addEventListener('click', retry);
+    box.appendChild(btn);
+    box.hidden = false;
+  }
+
+  /* ---------- deep links: #crab, #clams ---------- */
+  function applyHash() {
+    const id = location.hash.slice(1);
+    if (!id) return;
+    const sec = document.getElementById(id);
+    if (!sec || sec.tagName !== 'SECTION') return;
+    sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    sec.focus({ preventScroll: true });
+    sec.classList.remove('flash'); void sec.offsetWidth; sec.classList.add('flash');
+    if (id === 'crab' && crabBounds) map.fitBounds(crabBounds, { padding: [10, 10] });
+    if (id === 'clams' && openBounds) map.fitBounds(openBounds, { padding: [20, 20] });
+  }
+  window.addEventListener('hashchange', applyHash);
+  // Re-fetch when the page comes back from the background (widget taps reopen a cached tab).
+  let lastLoad = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - lastLoad > 15 * 60 * 1000) {
+      lastLoad = Date.now();
+      loadBeaches(); loadTides();
+    }
+  });
+
+  applyHash();
+  Promise.allSettled([loadCrab(), loadBeaches(), loadTides()]).then(() => {
+    // Layout shifts as lists fill in; settle the deep-link scroll once everything is drawn.
+    if (location.hash) applyHash();
+  });
+})();

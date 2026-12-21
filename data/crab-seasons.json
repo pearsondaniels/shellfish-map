@@ -1,0 +1,15 @@
+{
+  "_readme": "Update each June when WDFW announces summer seasons (https://wdfw.wa.gov/fishing/shellfishing-regulations/crab). Dates are inclusive, Pacific time. 'windows' lists every open period for the area; an area with no current window is closed. After 'lastConfiguredDate' the page shows 'Closed until summer', and from 'checkWdfwFrom' it shows 'Check WDFW' until this file is updated.",
+  "season": "Winter 2026",
+  "lastConfiguredDate": "2026-12-31",
+  "checkWdfwFrom": "2027-06-01",
+  "source": "https://wdfw.wa.gov/fishing/shellfishing-regulations/crab",
+  "areas": [
+    { "id": "8-2", "short": "Everett",     "label": [48.03, -122.30], "windows": [{ "from": "2026-10-10", "to": "2026-12-31" }] },
+    { "id": "9",   "short": "Edmonds",     "label": [47.92, -122.46], "windows": [{ "from": "2026-10-01", "to": "2026-12-31" }] },
+    { "id": "10",  "short": "Seattle",     "label": [47.62, -122.43], "windows": [] },
+    { "id": "11",  "short": "Tacoma",      "label": [47.36, -122.41], "windows": [] },
+    { "id": "12",  "short": "Hood Canal",  "label": [47.66, -122.82], "windows": [{ "from": "2026-10-01", "to": "2026-12-31", "note": "North of Ayock Point only" }] },
+    { "id": "13",  "short": "South Sound", "label": [47.18, -122.74], "windows": [] }
+  ]
+}

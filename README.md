@@ -1,0 +1,25 @@
+# Puget Sound shellfish map
+
+Static page (no build step): crab areas 8-2 to 13, DOH/WDFW beach status, Seattle low tides.
+
+Live: https://d26gyjqmwg1d6d.cloudfront.net/ (deep links `#crab`, `#clams`, `#tides`)
+
+## Files
+- `index.html`, `styles.css`, `app.js`: the page. Leaflet 1.9.4 from cdnjs; OSM tiles.
+- `data/crab-seasons.json`: **update each June** (and whenever WDFW changes dates). Inclusive dates, Pacific time.
+- `data/crab-areas.geojson`: WDFW marine area polygons, fetched once (see below).
+- `deploy.sh`: creates the S3 bucket, OAC and CloudFront distribution on first run (ids saved in `.deploy.env`); later runs upload and invalidate.
+
+## Live sources (browser fetch, CORS `*`, no keys)
+- Beaches: WA DOH/WDFW ArcGIS `Recreational_Shellfish_Beaches/FeatureServer/0`. Rows repeat per beach, sometimes with different statuses; the most restrictive wins (`Closed` > seasonal/unclassified > conditionally open > open).
+- Tides: NOAA CO-OPS station 9447130, hi/lo predictions, lows only.
+
+## Refresh crab polygons
+```
+curl -G 'https://geodataservices.wdfw.wa.gov/arcgis/rest/services/FP_Projects/Recreational_Marine_Area/MapServer/2/query' \
+  --data-urlencode "where=AreaName IN ('8-2','9','10','11','12','13')" -d outFields=AreaName,AreaTitle \
+  -d returnGeometry=true -d outSR=4326 -d maxAllowableOffset=0.002 -d geometryPrecision=4 -d f=geojson -o data/crab-areas.geojson
+```
+
+## Local preview
+`python3 -m http.server 8000` then open http://localhost:8000
