@@ -21,7 +21,7 @@ BUCKET="${BUCKET:-shellfish-map-$ACCOUNT}"
 
 save() { printf 'BUCKET=%s\nDIST_ID=%s\nDOMAIN=%s\n' "$BUCKET" "${DIST_ID:-}" "${DOMAIN:-}" > "$STATE"; }
 
-if ! aws s3api head-bucket --bucket "$BUCKET" 2>/dev/null; then
+if ! aws s3api head-bucket --bucket "$BUCKET" >/dev/null 2>&1; then
   echo "Creating bucket $BUCKET ($REGION)"
   aws s3api create-bucket --bucket "$BUCKET" --region "$REGION" \
     --create-bucket-configuration LocationConstraint="$REGION" >/dev/null
