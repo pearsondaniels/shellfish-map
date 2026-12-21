@@ -90,6 +90,8 @@ h2 { font-size: 19px; margin: 0 0 2px; display: flex; align-items: center; gap: 
 .error button { margin-left: 6px; font: inherit; font-size: 13px; padding: 2px 8px; border-radius: 6px; border: 1px solid currentColor; background: transparent; color: inherit; }
 .loading { color: var(--muted); font-size: 14px; padding: 8px 0; }
 
+.region { font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin: 14px 0 6px; }
+.region:first-child { margin-top: 4px; }
 .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
 .card {
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px;

@@ -1,15 +1,35 @@
 {
-  "_readme": "Update each June when WDFW announces summer seasons (https://wdfw.wa.gov/fishing/shellfishing-regulations/crab). Dates are inclusive, Pacific time. 'windows' lists every open period for the area; an area with no current window is closed. After 'lastConfiguredDate' the page shows 'Closed until summer', and from 'checkWdfwFrom' it shows 'Check WDFW' until this file is updated.",
+  "_readme": "Update each June (Puget Sound summer dates) and September (Puget Sound winter dates); check coastal areas too. Source: https://wdfw.wa.gov/fishing/shellfishing-regulations/crab ('Rules by Marine Area' table). Dated windows use YYYY-MM-DD (inclusive, Pacific time). Annual windows use MM-DD and repeat every year; from > to means it crosses New Year (e.g. 12-01 to 09-15). Areas with \"seasonal\": true are the Puget Sound winter/summer areas: when none of their windows applies, after 'lastConfiguredDate' they show 'Closed until summer', and from 'checkWdfwFrom' 'Check WDFW'. The first matching window supplies the note. Last checked against WDFW 2026-12-20.",
   "season": "Winter 2026",
   "lastConfiguredDate": "2026-12-31",
   "checkWdfwFrom": "2027-06-01",
   "source": "https://wdfw.wa.gov/fishing/shellfishing-regulations/crab",
+  "regions": [
+    { "id": "sound", "name": "Puget Sound", "home": true },
+    { "id": "north", "name": "Strait & San Juans" },
+    { "id": "coast", "name": "Coast" }
+  ],
   "areas": [
-    { "id": "8-2", "short": "Everett",     "label": [48.03, -122.30], "windows": [{ "from": "2026-10-10", "to": "2026-12-31" }] },
-    { "id": "9",   "short": "Edmonds",     "label": [47.92, -122.46], "windows": [{ "from": "2026-10-01", "to": "2026-12-31" }] },
-    { "id": "10",  "short": "Seattle",     "label": [47.62, -122.43], "windows": [] },
-    { "id": "11",  "short": "Tacoma",      "label": [47.36, -122.41], "windows": [] },
-    { "id": "12",  "short": "Hood Canal",  "label": [47.66, -122.82], "windows": [{ "from": "2026-10-01", "to": "2026-12-31", "note": "North of Ayock Point only" }] },
-    { "id": "13",  "short": "South Sound", "label": [47.18, -122.74], "windows": [] }
+    { "id": "8-2", "region": "sound", "short": "Everett",     "label": [48.03, -122.30], "seasonal": true, "windows": [{ "from": "2026-10-10", "to": "2026-12-31" }] },
+    { "id": "9",   "region": "sound", "short": "Edmonds",     "label": [47.92, -122.46], "seasonal": true, "windows": [{ "from": "2026-10-01", "to": "2026-12-31" }] },
+    { "id": "10",  "region": "sound", "short": "Seattle",     "label": [47.62, -122.43], "seasonal": true, "windows": [] },
+    { "id": "11",  "region": "sound", "short": "Tacoma",      "label": [47.36, -122.41], "seasonal": true, "windows": [] },
+    { "id": "12",  "region": "sound", "short": "Hood Canal",  "label": [47.66, -122.82], "seasonal": true, "windows": [{ "from": "2026-10-01", "to": "2026-12-31", "note": "North of Ayock Point only" }] },
+    { "id": "13",  "region": "sound", "short": "South Sound", "label": [47.18, -122.74], "seasonal": true, "windows": [] },
+
+    { "id": "8-1", "region": "north", "short": "Deception Pass", "label": [48.27, -122.50], "seasonal": true, "windows": [{ "from": "2026-10-10", "to": "2026-12-31" }] },
+    { "id": "7",   "region": "north", "short": "San Juans",      "label": [48.56, -122.98], "seasonal": true, "windows": [{ "from": "2026-10-01", "to": "2026-12-31", "note": "North and South (Bellingham)" }] },
+    { "id": "6",   "region": "north", "short": "Port Angeles",   "label": [48.20, -123.25], "seasonal": true, "windows": [{ "from": "2026-10-01", "to": "2026-12-31", "note": "Incl. Port Angeles Harbor, Discovery Bay" }] },
+    { "id": "5",   "region": "north", "short": "Sekiu",          "label": [48.27, -124.15], "seasonal": true, "windows": [{ "from": "2026-10-01", "to": "2026-12-31" }] },
+    { "id": "4",   "region": "north", "short": "Neah Bay",       "label": [48.40, -124.85], "windows": [
+        { "from": "2026-10-01", "to": "2026-12-31", "note": "West of Tatoosh–Bonilla stays open for pots to Sep 15" },
+        { "annual": true, "from": "12-01", "to": "09-15", "note": "West of Tatoosh–Bonilla line only (pots)" }
+      ], "closedNote": "Pots reopen Dec 1 west of Tatoosh–Bonilla; other gear open year-round west" },
+
+    { "id": "3",   "region": "coast", "short": "La Push",   "label": [47.90, -124.80], "windows": [{ "annual": true, "from": "12-01", "to": "09-15", "note": "Pots; other gear open year-round" }], "closedNote": "Pots closed (soft-shell); other gear open year-round" },
+    { "id": "2",   "region": "coast", "short": "Westport",  "label": [47.10, -124.35], "windows": [{ "annual": true, "from": "12-01", "to": "09-15", "note": "Pots; other gear open year-round" }], "closedNote": "Pots closed (soft-shell); other gear open year-round" },
+    { "id": "2-2", "region": "coast", "short": "Grays Harbor", "label": [46.94, -123.98], "windows": [{ "annual": true, "from": "12-01", "to": "09-15", "note": "Pots; other gear open year-round" }], "closedNote": "Pots closed (soft-shell); other gear open year-round" },
+    { "id": "2-1", "region": "coast", "short": "Willapa Bay", "label": [46.55, -123.95], "windows": [{ "annual": true, "from": "11-15", "to": "09-15", "note": "Pots; other gear open year-round" }], "closedNote": "Pots closed (soft-shell); other gear open year-round" },
+    { "id": "1",   "region": "coast", "short": "Ilwaco",    "label": [46.45, -124.25], "windows": [{ "annual": true, "from": "12-01", "to": "09-15", "note": "Pots; other gear and Columbia River open year-round" }], "closedNote": "Pots closed (soft-shell); other gear and Columbia River open year-round" }
   ]
 }

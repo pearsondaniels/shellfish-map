@@ -4,7 +4,6 @@
 
   const SEATTLE = [47.6062, -122.3321];
   const TZ = 'America/Los_Angeles';
-  const COUNTIES = ['King', 'Kitsap', 'Snohomish', 'Island', 'Pierce', 'Jefferson', 'Mason'];
   const BEACH_LAYER = 'https://services8.arcgis.com/rGGrs6HCnw87OFOT/ArcGIS/rest/services/Recreational_Shellfish_Beaches/FeatureServer/0';
   const DOH_MAP = 'https://fortress.wa.gov/doh/biotoxin/biotoxin.html';
   const CRAB_PAGE = 'https://wdfw.wa.gov/fishing/shellfishing-regulations/crab';
@@ -40,6 +39,7 @@
   const onScheme = () => { if (beachLayer) beachLayer.eachLayer((m) => m.setStyle(markerStyle(m.options._kind))); };
   if (dark.addEventListener) dark.addEventListener('change', onScheme); else dark.addListener(onScheme);
   map.createPane('beaches').style.zIndex = 450;
+  map.on('zoomend', () => { if (beachLayer) beachLayer.eachLayer((m) => m.setStyle(markerStyle(m.options._kind))); });
 
   let crabBounds = null;
   let openBounds = null;
@@ -47,17 +47,45 @@
   const markersByKey = new Map();
 
   /* ---------- crab ---------- */
+  // Annual windows ("annual": true, MM-DD) repeat every year; from > to crosses New Year.
+  function annualMatch(w, today) {
+    const md = today.slice(5), y = +today.slice(0, 4);
+    const inside = w.from <= w.to ? (md >= w.from && md <= w.to) : (md >= w.from || md <= w.to);
+    if (inside) {
+      const endYear = md <= w.to ? y : y + 1;
+      return { inside: true, end: endYear + '-' + w.to };
+    }
+    const startYear = md < w.from ? y : y + 1;
+    return { inside: false, start: startYear + '-' + w.from };
+  }
+
   function crabStatus(area, cfg, today) {
     for (const w of area.windows) {
-      if (today >= w.from && today <= w.to) {
+      if (w.annual) {
+        const m = annualMatch(w, today);
+        if (m.inside) return { open: true, label: 'Open', detail: 'Through ' + fmtYMD(m.end, true), end: fmtYMD(m.end, true), note: w.note || '' };
+      } else if (today >= w.from && today <= w.to) {
         return { open: true, label: 'Open', detail: 'Through ' + fmtYMD(w.to, true), end: fmtYMD(w.to, true), note: w.note || '' };
       }
     }
-    const next = area.windows.filter((w) => w.from > today).sort((a, b) => (a.from < b.from ? -1 : 1))[0];
+    const starts = area.windows.map((w) => (w.annual ? annualMatch(w, today).start : w.from)).filter((d) => d > today).sort();
+    const closedNote = area.closedNote || '';
+    if (!area.seasonal) {
+      return { open: false, label: 'Closed', detail: starts[0] ? 'Opens ' + fmtYMD(starts[0]) : 'Check WDFW', end: '—', note: closedNote };
+    }
+    const next = area.windows.filter((w) => !w.annual && w.from > today).sort((a, b) => (a.from < b.from ? -1 : 1))[0];
     if (next) return { open: false, label: 'Closed', detail: 'Opens ' + fmtYMD(next.from), end: '—', note: next.note || '' };
     if (today >= cfg.checkWdfwFrom) return { open: false, label: 'Check WDFW', detail: 'Summer dates may be out', end: '—', note: '' };
     if (today > cfg.lastConfiguredDate) return { open: false, label: 'Closed until summer', detail: 'Dates usually set in June', end: '—', note: '' };
     return { open: false, label: 'Closed', detail: 'Closed for ' + cfg.season.toLowerCase(), end: '—', note: '' };
+  }
+
+  // Ocean areas run ~300 mi offshore: zoom to the label instead of the whole polygon.
+  function focusArea(a) {
+    const b = a._layer.getBounds();
+    if (b.getEast() - b.getWest() > 1.5) map.setView(a.label, 9);
+    else map.fitBounds(b, { padding: [20, 20] });
+    a._layer.openPopup(L.latLng(a.label));
   }
 
   async function loadCrab() {
@@ -70,6 +98,7 @@
       const statuses = new Map(cfg.areas.map((a) => [a.id, crabStatus(a, cfg, today)]));
       const openCount = [...statuses.values()].filter((s) => s.open).length;
       $('crab-sub').textContent = cfg.season + ' · ' + openCount + ' of ' + cfg.areas.length + ' areas open today';
+      const home = (cfg.regions || []).find((r) => r.home);
 
       const layer = L.geoJSON(geo, {
         style: (f) => {
@@ -85,7 +114,9 @@
           a._layer = lyr;
         }
       }).addTo(map);
-      crabBounds = layer.getBounds();
+      crabBounds = L.latLngBounds([]);
+      for (const a of cfg.areas) if (a._layer && (!home || a.region === home.id)) crabBounds.extend(a._layer.getBounds());
+      if (!crabBounds.isValid()) crabBounds = layer.getBounds();
 
       for (const a of cfg.areas) {
         const st = statuses.get(a.id);
@@ -95,20 +126,33 @@
 
       const list = $('crab-list');
       list.innerHTML = '';
-      for (const a of cfg.areas) {
-        const st = statuses.get(a.id);
-        const li = document.createElement('li');
-        li.className = 'card' + (st.open ? ' open' : '');
-        li.innerHTML = '<div class="num">' + esc(a.id) + ' · ' + esc(a.short) + '</div>' +
-          '<div class="st">' + esc(st.label) + '</div>' +
-          '<div class="note">' + esc(st.note || st.detail) + '</div>';
-        li.addEventListener('click', () => {
-          if (!a._layer) return;
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-          map.fitBounds(a._layer.getBounds(), { padding: [20, 20] });
-          a._layer.openPopup();
-        });
-        list.appendChild(li);
+      const regions = cfg.regions && cfg.regions.length ? cfg.regions : [{ id: undefined, name: '' }];
+      for (const r of regions) {
+        const areas = cfg.areas.filter((a) => a.region === r.id);
+        if (!areas.length) continue;
+        if (r.name) {
+          const h = document.createElement('h3');
+          h.className = 'region';
+          h.textContent = r.name + ' · ' + areas.filter((a) => statuses.get(a.id).open).length + ' of ' + areas.length + ' open';
+          list.appendChild(h);
+        }
+        const ul = document.createElement('ul');
+        ul.className = 'cards';
+        for (const a of areas) {
+          const st = statuses.get(a.id);
+          const li = document.createElement('li');
+          li.className = 'card' + (st.open ? ' open' : '');
+          li.innerHTML = '<div class="num">' + esc(a.id) + ' · ' + esc(a.short) + '</div>' +
+            '<div class="st">' + esc(st.label) + '</div>' +
+            '<div class="note">' + esc([st.detail, st.note].filter(Boolean).join(' · ')) + '</div>';
+          li.addEventListener('click', () => {
+            if (!a._layer) return;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            focusArea(a);
+          });
+          ul.appendChild(li);
+        }
+        list.appendChild(ul);
       }
       if (location.hash === '#crab') map.fitBounds(crabBounds, { padding: [10, 10] });
       else if (!openBounds) map.fitBounds(crabBounds, { padding: [10, 10] });
@@ -157,11 +201,12 @@
 
   function markerStyle(kind) {
     const edge = COLORS.navy;
+    const far = map.getZoom() < 10;   // statewide view: keep closed dots small so open ones stand out
     switch (kind) {
       case 'open': return { radius: 7, color: edge, weight: 1.5, fillColor: COLORS.clam, fillOpacity: 1, opacity: 1 };
       case 'cond': return { radius: 6, color: COLORS.clam, weight: 2, fillColor: COLORS.clam, fillOpacity: 0.3, opacity: 0.9 };
-      case 'tox': return { radius: 4.5, color: edge, weight: 1, fillColor: COLORS.tox, fillOpacity: 0.85, opacity: 0.6 };
-      default: return { radius: 4, color: edge, weight: 1, fillColor: COLORS.closed, fillOpacity: 0.7, opacity: 0.5 };
+      case 'tox': return { radius: far ? 3 : 4.5, color: edge, weight: 1, fillColor: COLORS.tox, fillOpacity: 0.85, opacity: 0.6 };
+      default: return { radius: far ? 2.5 : 4, color: edge, weight: 1, fillColor: COLORS.closed, fillOpacity: 0.7, opacity: 0.5 };
     }
   }
 
@@ -215,7 +260,7 @@
     errBox.hidden = true;
     $('beach-updated').textContent = 'Loading beach status…';
     const params = new URLSearchParams({
-      where: 'COUNTYNAME IN (' + COUNTIES.map((c) => "'" + c + "'").join(',') + ')',
+      where: '1=1',   // every county in the layer: Puget Sound, Strait, San Juans, coast
       outFields: 'BEACHNAME,COUNTYNAME,DOHDFWStatus,PopupClosedFor,Midx,Midy',
       returnGeometry: 'false',
       f: 'json'
