@@ -73,6 +73,9 @@ a { color: var(--clam-ink); }
 .dot-closed { background: var(--closed); }
 .dot-tox { background: var(--tox); }
 
+/* guide entry point */
+.guide-link { display: flex; align-items: center; min-height: 44px; margin-top: 12px; padding: 8px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); text-decoration: none; color: var(--text); font-size: 14px; gap: 6px; }
+.guide-link b { color: var(--clam-ink); margin-left: auto; }
 main { max-width: 720px; margin: 0 auto; padding: 4px 14px calc(env(safe-area-inset-bottom) + 28px); }
 section { padding-top: 18px; scroll-margin-top: 64px; outline: none; }
 section.flash { animation: flash 1.2s ease-out; }
