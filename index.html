@@ -3,7 +3,6 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#0E2238">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,59 +16,71 @@
 </head>
 <body>
   <header class="top">
-    <h1><span class="wide-only">Puget Sound </span>Shellfish</h1>
-    <nav class="jump">
-      <a href="#crab" class="chip chip-crab">Crab</a>
-      <a href="#clams" class="chip chip-clam">Clams</a>
-      <a href="#tides" class="chip">Tides</a>
+    <p class="eyebrow">Puget Sound · Washington</p>
+    <h1>Shellfish</h1>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#crab">Crab</a>
+      <a href="#clams">Clams</a>
+      <a href="#tides">Tides</a>
+      <a href="guide.html">Guide</a>
     </nav>
   </header>
 
-  <div id="map" role="region" aria-label="Map of crab areas and shellfish beaches"></div>
-  <div class="legend" aria-label="Map legend">
-    <span><i class="sw sw-crab"></i>Crab open</span>
-    <span><i class="sw sw-crab-closed"></i>Crab closed</span>
-    <span><i class="dot dot-open"></i>Beach open</span>
-    <span><i class="dot dot-cond"></i>Conditional</span>
-    <span><i class="dot dot-closed"></i>Closed</span>
-    <span><i class="dot dot-tox"></i>Closed (DOH)</span>
-  </div>
-
   <main>
-    <a class="guide-link" href="guide.html">New to crabbing or clamming? <b>Beginner guide ›</b></a>
-    <section id="crab" tabindex="-1">
-      <h2><span class="tag tag-crab">Crab</span> Marine areas</h2>
-      <p class="sub" id="crab-sub"></p>
-      <div id="crab-error" class="error" hidden></div>
+    <section class="card flush" id="map-card">
+      <div id="map" role="region" aria-label="Map of crab areas and shellfish beaches"></div>
+      <p class="keys small muted">
+        <span><i class="key k-crab"></i>Crab open</span>
+        <span><i class="key k-crab-off"></i>Crab closed</span>
+        <span><i class="key k-open"></i>Beach open</span>
+        <span><i class="key k-cond"></i>Conditional</span>
+        <span><i class="key k-closed"></i>Closed</span>
+        <span><i class="key k-tox"></i>Health closure</span>
+      </p>
+    </section>
+
+    <section class="card" id="crab" tabindex="-1">
+      <div class="section-head">
+        <h2>Crab</h2>
+        <span class="small muted" id="crab-sub"></span>
+      </div>
+      <p id="crab-error" class="error small" hidden></p>
       <div id="crab-list"></div>
     </section>
 
-    <section id="tides" tabindex="-1">
-      <h2>Low tides · Seattle</h2>
-      <p class="sub">Next 14 days, NOAA station 9447130 (MLLW). Minus tides highlighted.</p>
-      <div id="tides-error" class="error" hidden></div>
-      <div id="tide-strip" class="tide-strip" aria-live="polite"><div class="loading">Loading tides…</div></div>
+    <section class="card" id="tides" tabindex="-1">
+      <div class="section-head">
+        <h2>Low tides · Seattle</h2>
+        <span class="small muted">Next 14 days</span>
+      </div>
+      <p id="tides-error" class="error small" hidden></p>
+      <div id="tide-strip" class="tide-strip" aria-live="polite"><span class="small muted">Loading…</span></div>
+      <p class="small muted note">Feet above MLLW at NOAA 9447130. Minus tides in teal are the best clamming. Hood Canal and South Sound run later.</p>
     </section>
 
-    <section id="clams" tabindex="-1">
-      <h2><span class="tag tag-clam">Clams</span> Open beaches</h2>
-      <p class="sub" id="beach-updated">Loading beach status…</p>
-      <div id="beach-error" class="error" hidden></div>
-      <ol id="beach-list" class="beach-list"></ol>
+    <section class="card" id="clams" tabindex="-1">
+      <div class="section-head">
+        <h2>Open beaches</h2>
+        <span class="small muted">From Seattle</span>
+      </div>
+      <p id="beach-error" class="error small" hidden></p>
+      <ol id="beach-list" class="rows beach-list"><li class="small muted">Loading…</li></ol>
+      <p id="beach-updated" class="small muted note"></p>
     </section>
 
-    <section id="check" tabindex="-1">
+    <section class="card" id="check" tabindex="-1">
       <h2>Check before you go</h2>
-      <ul class="links">
-        <li><a href="guide.html">Beginner guide<span>Licenses, gear, limits, how to dig and crab</span></a></li>
-        <li><a href="https://fortress.wa.gov/doh/biotoxin/biotoxin.html" target="_blank" rel="noopener">DOH shellfish safety map<span>Biotoxin and pollution closures, updated as samples come in</span></a></li>
-        <li><a href="https://wdfw.wa.gov/fishing/shellfishing-regulations/crab" target="_blank" rel="noopener">WDFW crab seasons<span>Area dates, limits, catch record cards</span></a></li>
-        <li><a href="https://wdfw.wa.gov/places-to-go/shellfish-beaches" target="_blank" rel="noopener">WDFW shellfish beaches<span>Per-beach seasons and species</span></a></li>
-        <li><a href="https://wdfw.wa.gov/fishing/regulations/emergency-rules" target="_blank" rel="noopener">WDFW emergency rules<span>In-season changes override everything here</span></a></li>
-        <li><a href="https://tidesandcurrents.noaa.gov/stationhome.html?id=9447130" target="_blank" rel="noopener">NOAA Seattle tides<span>Full predictions; local times shift by location</span></a></li>
+      <ul class="rows links">
+        <li><a href="guide.html">Beginner guide<small>Licenses, gear, limits, how it all works</small></a></li>
+        <li><a href="https://fortress.wa.gov/doh/biotoxin/biotoxin.html" target="_blank" rel="noopener">DOH shellfish safety map<small>Biotoxin and pollution closures</small></a></li>
+        <li><a href="https://wdfw.wa.gov/fishing/shellfishing-regulations/crab" target="_blank" rel="noopener">WDFW crab seasons<small>Area dates and limits</small></a></li>
+        <li><a href="https://wdfw.wa.gov/places-to-go/shellfish-beaches" target="_blank" rel="noopener">WDFW shellfish beaches<small>Per-beach seasons and species</small></a></li>
+        <li><a href="https://wdfw.wa.gov/fishing/regulations/emergency-rules" target="_blank" rel="noopener">WDFW emergency rules<small>In-season changes override everything</small></a></li>
+        <li><a href="https://tidesandcurrents.noaa.gov/stationhome.html?id=9447130" target="_blank" rel="noopener">NOAA Seattle tides<small>Full predictions</small></a></li>
       </ul>
-      <p class="fine">Unofficial. Status comes live from WA DOH/WDFW and NOAA. Crab dates come from a hand-kept file and can lag announcements.</p>
     </section>
+
+    <p class="footer small">Unofficial. Beach status live from WA DOH/WDFW, tides from NOAA. Crab dates are kept by hand and can lag WDFW.</p>
   </main>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"

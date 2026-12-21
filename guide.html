@@ -3,251 +3,236 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#0E2238">
-  <title>Beginner's Guide · Washington Crab &amp; Clams</title>
+  <title>Beginner Guide · Puget Sound Shellfish</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
   <link rel="stylesheet" href="styles.css">
   <style>
-    .guide h2 { margin-top: 8px; }
-    .guide h3 { font-size: 16px; margin: 18px 0 4px; }
-    .guide p, .guide li { font-size: 15px; }
-    .guide ul, .guide ol { padding-left: 20px; margin: 6px 0 10px; }
-    .guide li { margin: 4px 0; }
-    .guide section { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
-    .callout { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--clam); border-radius: 10px; padding: 10px 12px; margin: 10px 0; font-size: 15px; }
-    .callout.crab { border-left-color: var(--crab); }
-    .callout.warn { border-left-color: #E5484D; }
-    .callout b:first-child { display: block; margin-bottom: 2px; }
-    table.rules { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0 12px; }
-    table.rules th, table.rules td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
-    table.rules th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; }
-    table.rules td:first-child { font-weight: 600; }
-    .tip { color: var(--muted); font-size: 13px; }
-    .back { color: #fff; text-decoration: none; font-weight: 650; font-size: 16px; white-space: nowrap; min-height: 44px; display: inline-flex; align-items: center; padding-right: 8px; }
-    .toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
-    .toc a { font-size: 14px; font-weight: 600; text-decoration: none; padding: 0 12px; min-height: 36px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); }
-    .checklist { list-style: none; padding-left: 0 !important; }
-    .checklist li { padding-left: 26px; position: relative; }
-    .checklist li::before { content: ""; position: absolute; left: 2px; top: 3px; width: 14px; height: 14px; border: 2px solid var(--clam-ink); border-radius: 4px; }
+    .prose p { margin: 0 0 10px; }
+    .prose p:last-child { margin-bottom: 0; }
+    .prose ul, .prose ol { margin: 4px 0 12px; padding-left: 18px; }
+    .prose li { margin: 5px 0; }
+    .prose h3 { margin-top: 18px; margin-bottom: 6px; }
+    .prose h3:first-of-type { margin-top: 4px; }
+    .lede { font-size: 16px; }
+    .aside { font-size: 13px; color: var(--muted); }
+    table.t { width: 100%; border-collapse: collapse; font-size: 14px; margin: 4px 0 12px; }
+    table.t th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 0 8px 6px 0; }
+    table.t td { text-align: left; vertical-align: top; padding: 8px 8px 8px 0; border-top: 1px solid var(--line); }
+    table.t td:last-child, table.t th:last-child { padding-right: 0; }
+    table.t td.n { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .steps { counter-reset: s; list-style: none; padding-left: 0 !important; }
+    .steps > li { counter-increment: s; position: relative; padding-left: 28px; margin: 10px 0; }
+    .steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; font-weight: 800; color: var(--muted); }
+    .check { list-style: none; padding-left: 0 !important; }
+    .check li { padding-left: 22px; position: relative; }
+    .check li::before { content: ""; position: absolute; left: 0; top: 5px; width: 11px; height: 11px; border: 1.5px solid var(--muted); border-radius: 3px; }
   </style>
 </head>
 <body>
   <header class="top">
-    <a class="back" href="./">‹ Map</a>
-    <nav class="jump">
-      <a href="#crab" class="chip chip-crab">Crab</a>
-      <a href="#clams" class="chip chip-clam">Clams</a>
-      <a href="#safety" class="chip">Safety</a>
+    <p class="eyebrow">Puget Sound Shellfish · Guide</p>
+    <h1>The Basics</h1>
+    <nav class="tabs" aria-label="Sections">
+      <a href="./">‹ Map</a>
+      <a href="#license">License</a>
+      <a href="#crab">Crab</a>
+      <a href="#clams">Clams</a>
+      <a href="#safety">Safety</a>
     </nav>
   </header>
 
-  <main class="guide">
-    <section id="top">
-      <h2>Crabbing &amp; clamming in Washington, from zero</h2>
-      <p class="sub">Rules here were checked against WDFW and DOH pages on Dec 20, 2026. Rules change, and in-season emergency rules override everything; the links at the bottom are the official word.</p>
-      <div class="callout"><b>The whole thing in four lines</b>
-        1. Buy a license (plus a free card and a cheap endorsement for Puget Sound crab).<br>
-        2. Before every trip, check two things: the <b>season is open</b> (WDFW) and the <b>beach is safe</b> (DOH). The map does both.<br>
-        3. Know what you can keep: crab are males only, measured; clams have a count, weight and size limit.<br>
-        4. Clams and oysters are a low-tide activity; crab is a bait-and-wait activity.
-      </div>
-      <nav class="toc">
-        <a href="#license">License</a><a href="#open">Is it open?</a><a href="#crab">Crab</a><a href="#clams">Clams</a><a href="#razors">Razor clams</a><a href="#safety">Safety</a><a href="#checklist">Checklist</a>
-      </nav>
+  <main class="prose">
+    <section class="card">
+      <p class="lede">Crabbing and clamming in Washington come down to four things: a license, checking that the season and the beach are both open, knowing what you're allowed to keep, and timing. Crab is bait and wait. Clams are a low-tide job.</p>
+      <p class="aside">Checked against WDFW and Department of Health pages on Dec 20, 2026. Rules change and emergency rules override everything, so the official links at the bottom have the final word.</p>
     </section>
 
-    <section id="license" tabindex="-1">
-      <h2>1. Get licensed</h2>
-      <p>Everyone 16 and older needs a license. Buy it online (WDFW "WILD" system or the MyWDFW / Fish Washington app) or at a sporting goods store. Show it on your phone or on paper.</p>
-      <table class="rules">
-        <tr><th>You want to…</th><th>Buy (2026 resident price)</th></tr>
-        <tr><td>Dig clams, oysters, razor clams</td><td>Shellfish/Seaweed license, $21.58/yr</td></tr>
-        <tr><td>Crab on the coast, or red rock crab anywhere</td><td>Same Shellfish/Seaweed license</td></tr>
-        <tr><td>Keep Dungeness in Puget Sound</td><td>License <b>+ Puget Sound Crab Endorsement</b> ($11.89) <b>+ Catch Record Card</b> (free)</td></tr>
-        <tr><td>Fish too</td><td>Combination license, $74.37 (covers shellfish; add the crab endorsement). The Fish Washington package includes the endorsement.</td></tr>
-        <tr><td>Just try it once</td><td>1-day Combination $14.90 (+$5.05 crab endorsement with a temporary license)</td></tr>
+    <section class="card" id="license" tabindex="-1">
+      <h2>License</h2>
+      <p>Anyone 16 or older needs one. Buy online through WDFW or the Fish Washington app, or at a sporting goods store, and carry it on your phone or on paper.</p>
+      <table class="t">
+        <tr><th>To do this</th><th>You need (2026 resident)</th></tr>
+        <tr><td>Dig clams, oysters or razor clams</td><td>Shellfish/Seaweed license, $21.58 a year</td></tr>
+        <tr><td>Crab on the coast, or red rock crab anywhere</td><td>The same Shellfish/Seaweed license</td></tr>
+        <tr><td>Keep Dungeness in Puget Sound</td><td>That license, plus the Puget Sound Crab Endorsement ($11.89) and a Catch Record Card (free)</td></tr>
+        <tr><td>Fish as well</td><td>Combination license, $74.37, which covers shellfish. Add the crab endorsement. The Fish Washington package includes it.</td></tr>
+        <tr><td>Try it once</td><td>1-day Combination, $14.90, plus a $5.05 endorsement for Puget Sound crab</td></tr>
       </table>
-      <p class="tip">Kids 15 and under don't need a license, but anyone keeping Puget Sound Dungeness needs the endorsement and card (free for kids). "Puget Sound" for crab means marine areas 5–13 plus Neah Bay east of the Tatoosh–Bonilla line.</p>
+      <p class="aside">Kids 15 and under need no license, but anyone keeping Puget Sound Dungeness needs the endorsement and card, which are free for kids. For crab, "Puget Sound" means marine areas 5 through 13 and Neah Bay east of the Tatoosh–Bonilla line.</p>
     </section>
 
-    <section id="open" tabindex="-1">
-      <h2>2. Is it open? Check two things, every time</h2>
-      <p>A beach is only legal and safe when <b>both</b> are open:</p>
+    <section class="card" id="open" tabindex="-1">
+      <h2>Is it open?</h2>
+      <p>Every trip, two separate things both have to say yes:</p>
       <ul>
-        <li><b>WDFW season</b>: is the crab area / beach open for harvest today? (Fish &amp; Wildlife, about conservation.)</li>
-        <li><b>DOH health status</b>: is the beach free of biotoxin and pollution closures? (Department of Health, about not getting poisoned.)</li>
+        <li><b>The WDFW season.</b> Fish and Wildlife decides whether a crab area or beach is open for harvest. It's about conservation.</li>
+        <li><b>The DOH health status.</b> The Department of Health closes beaches for biotoxins and pollution. It's about not getting poisoned.</li>
       </ul>
-      <p>On the <a href="./">map</a>, a teal dot means both say open. Orange areas are open for crab. A beach can be open but "closed for" certain species (often butter and varnish clams); the popup lists them.</p>
-      <div class="callout warn"><b>Check the day you go.</b> Biotoxin closures appear fast. Don't trust a missing sign; DOH notes closure signs sometimes disappear. DOH map: <a href="https://fortress.wa.gov/doh/biotoxin/biotoxin.html" target="_blank" rel="noopener">shellfish safety map</a>, hotline 1-800-562-5632.</div>
+      <p>On the <a href="./">map</a>, a teal dot means both are open and an orange area is open for crab. A beach can be open but closed for certain species, often butter and varnish clams. Tap the dot to see which.</p>
+      <p>Check on the day you go. Biotoxin closures come up fast, and DOH warns that closure signs on beaches sometimes go missing. <a href="https://fortress.wa.gov/doh/biotoxin/biotoxin.html" target="_blank" rel="noopener">DOH shellfish safety map</a> · hotline <a href="tel:18005625632">1-800-562-5632</a>.</p>
     </section>
 
-    <section id="crab" tabindex="-1">
-      <h2><span class="tag tag-crab">Crab</span> Crabbing</h2>
+    <section class="card" id="crab" tabindex="-1">
+      <h2>Crab</h2>
 
-      <h3>When</h3>
+      <h3>Seasons</h3>
       <ul>
-        <li><b>Puget Sound summer</b>: usually July through Labor Day, the busiest time. Exact dates and areas are announced each June.</li>
-        <li><b>Puget Sound winter</b>: some areas reopen Oct–Dec when quota is left (this winter: areas 4 east–9 and north Hood Canal, through Dec 31).</li>
-        <li><b>Coast</b> (Neah Bay west, La Push, Westport, Grays Harbor, Willapa, Ilwaco): pots open Dec 1 (Willapa Nov 15) through Sep 15; other gear year-round.</li>
+        <li><b>Puget Sound summer</b> is the main season: usually July through Labor Day, with dates announced each June.</li>
+        <li><b>Puget Sound winter</b> reopens some areas October to December if there's quota left. This winter that's Neah Bay east through Admiralty Inlet, plus Hood Canal north of Ayock Point, all through Dec 31.</li>
+        <li><b>The coast</b> (Neah Bay west, La Push, Westport, Grays Harbor, Willapa, Ilwaco) is open to pots Dec 1 to Sep 15 (Willapa from Nov 15). Other gear is allowed year-round.</li>
       </ul>
 
-      <h3>Gear: your net probably works</h3>
-      <p>If your net is a <b>ring net</b> (a flat ring with netting that lies on the bottom, pulled up by a line), it's legal. So are crab pots, star traps, and snares on a pole.</p>
+      <h3>Gear</h3>
+      <p>If your net is a ring net, the kind that lies flat on the bottom and gets pulled straight up by a line, it's legal. So are crab pots, star traps and snares on a pole.</p>
       <ul>
-        <li><b>Two pieces of gear per person</b> in Puget Sound and on the coast (each pot or ring net counts as one).</li>
-        <li><b>Every unattended pot or ring net needs its own buoy</b>: half red, half white, both colors showing, marked with your first and last name and permanent address. Durable buoys only (no bleach bottles).</li>
-        <li>Use <b>sinking line</b> (or add weight) so boat props don't cut it, and enough line for depth plus tide. Add 5–10 lb of weight to light gear.</li>
-        <li><b>Pots</b> also need two escape rings (4¼" inside) in the upper half and a <b>rot cord</b> (untreated cotton, hemp, jute or sisal) so a lost pot eventually opens.</li>
-        <li>Never pull someone else's gear (you may help the owner pull theirs).</li>
-        <li>From a boat: no setting or pulling from 1 hour after sunset to 1 hour before sunrise. All gear out of the water on closed days and by 1 hour after sunset on the last day of a season.</li>
+        <li>Two pieces of gear per person in Puget Sound and on the coast. Each pot or ring net counts as one.</li>
+        <li>Each unattended pot or ring net needs its own buoy: half red and half white, both colors showing, with your first and last name and permanent address. It must be a real buoy, not a bleach bottle.</li>
+        <li>Use sinking line so boat propellers don't cut it, or weight the line. Bring enough for the depth plus the tide. Light gear needs 5 to 10 lb of extra weight.</li>
+        <li>Pots also need two 4¼-inch escape rings in the upper half and a rot cord of untreated cotton, hemp, jute or sisal, so a lost pot eventually opens.</li>
+        <li>Never pull someone else's gear. You can help the owner pull theirs.</li>
+        <li>From a boat, don't set or pull gear between an hour after sunset and an hour before sunrise. Take everything out of the water on closed days, and by an hour after sunset on a season's last day.</li>
       </ul>
-      <p class="tip">Tip (common practice, not a rule): ring nets let crab walk off, so pull them often, every 15–30 minutes, and pull fast and steady. Pots hold crab, so they can soak an hour or more.</p>
+      <p class="aside">Common practice, not a rule: crab walk off ring nets, so pull them every 15 to 30 minutes, fast and steady. Pots hold crab and can soak an hour or more.</p>
 
-      <h3>Bait</h3>
-      <p>WDFW suggests fish carcasses, clams or squid; chicken and turkey are common too. Put bait in a bait cage or mesh bag tied in the middle so crab must climb in to feed.</p>
-
-      <h3>Where</h3>
-      <p>Common practice: from a boat or kayak in roughly 20–80 ft of water over sand or mud. Public piers work for ring nets but are crowded and usually slower. Don't set near ferry terminals, in marina entrances or boat launches, or in strong current or heavy traffic.</p>
+      <h3>Bait and where to set</h3>
+      <p>WDFW suggests fish carcasses, clams or squid. Chicken and turkey are popular too. Put bait in a cage or mesh bag tied in the middle, so crab have to climb in to eat.</p>
+      <p>A typical setup is a boat or kayak in roughly 20 to 80 feet of water over sand or mud. Public piers work for ring nets but are crowded and usually slower. Don't set near ferry terminals, marina entrances, boat launches, strong current or heavy traffic.</p>
 
       <h3>What you can keep</h3>
-      <table class="rules">
-        <tr><th>Crab</th><th>Keep</th><th>Size</th><th>Daily</th></tr>
-        <tr><td>Dungeness, Puget Sound</td><td>Males only, hard shell</td><td>6¼" min</td><td>5</td></tr>
-        <tr><td>Dungeness, coast</td><td>Males only, hard shell</td><td>6" min</td><td>6</td></tr>
-        <tr><td>Dungeness, Columbia River</td><td>Males only, hard shell</td><td>5¾" min</td><td>12</td></tr>
-        <tr><td>Red rock</td><td>Either sex, hard shell</td><td>5" min</td><td>6</td></tr>
+      <table class="t">
+        <tr><th>Crab</th><th>Keep</th><th>Min</th><th>Daily</th></tr>
+        <tr><td>Dungeness, Puget Sound</td><td>Males, hard shell</td><td class="n">6¼"</td><td class="n">5</td></tr>
+        <tr><td>Dungeness, coast</td><td>Males, hard shell</td><td class="n">6"</td><td class="n">6</td></tr>
+        <tr><td>Dungeness, Columbia River</td><td>Males, hard shell</td><td class="n">5¾"</td><td class="n">12</td></tr>
+        <tr><td>Red rock</td><td>Either sex, hard shell</td><td class="n">5"</td><td class="n">6</td></tr>
       </table>
       <ul>
-        <li><b>Measure with a crab caliper</b>, straight across the back <b>just inside the two side points</b>, not to the tips. Rulers and dollar-bill tricks can get you fined. Calipers cost a few dollars at any tackle shop.</li>
-        <li><b>Male or female?</b> Flip it over. Males have a narrow flap on the belly; females have a <b>wide, rounded flap</b>. Females go back.</li>
-        <li><b>Soft shell?</b> Hold it from behind, flip it over, push a claw's elbow toward the mouth and pinch with slowly increasing pressure. If the shell flexes, it molted recently: release it. Light weight and a white underside are clues.</li>
-        <li><b>Keep the back shell</b> if you clean crab in the field, to prove they were legal.</li>
-        <li>Puget Sound limit is 5 in the areas we checked (9 and 12). Confirm your area's page.</li>
+        <li><b>Measure with a crab caliper</b> straight across the back, just inside the two side points, not out to their tips. Rulers and dollar-bill tricks can earn a fine. Calipers cost a few dollars at a tackle shop.</li>
+        <li><b>Male or female:</b> flip the crab over. Males have a narrow flap on the belly; females have a wide, rounded one. Put females back.</li>
+        <li><b>Soft shell:</b> hold the crab from behind, turn it over, push a claw's elbow toward the mouth and pinch with slowly increasing pressure. If the shell flexes, the crab molted recently. Let it go.</li>
+        <li>If you clean crab in the field, keep the back shells to show they were legal.</li>
+        <li>The Puget Sound limit of 5 is confirmed for areas 9 and 12. Check your area's page.</li>
       </ul>
 
-      <h3>The catch record card (Puget Sound Dungeness only)</h3>
-      <div class="callout crab"><b>This is the rule new crabbers miss.</b>
-        Record each Dungeness <b>right after you decide to keep it, before your gear goes back in the water</b>. On the paper card use <b>ink</b>: marine area, month and day, then a check for each crab. Or use the electronic card in the app. Don't record red rock crab.
-      </div>
+      <h3>The catch record card</h3>
+      <p>This is the rule new crabbers miss, and it applies only to Puget Sound Dungeness. As soon as you decide to keep a crab, and before your gear goes back in, record it. On the paper card, in ink, write the marine area and the month and day, then a check for each crab. The app's electronic card works too. Red rock crab don't go on the card.</p>
       <ul>
-        <li>There's a summer card (June–Labor Day) and a winter card (after Labor Day–Dec 31).</li>
-        <li><b>Report every card</b> by the date printed on it, <b>even if you caught nothing or never went</b>. Winter cards: Jan 1–Feb 1, online or in the app. Miss it and you pay $10 the next time you buy the endorsement.</li>
-        <li>Not carrying or keeping up your card can mean an $80 citation.</li>
+        <li>There's a summer card (June to Labor Day) and a winter card (after Labor Day to Dec 31).</li>
+        <li>Report every card by the date printed on it, even if you caught nothing or never went. Winter cards are reported Jan 1 to Feb 1, online or in the app. Miss it and you pay $10 extra on your next endorsement.</li>
+        <li>Not carrying the card, or not keeping it up to date, can mean an $80 ticket.</li>
       </ul>
 
       <h3>Getting them home</h3>
-      <p>Keep crab cool and damp (seawater-soaked towel over them, ice nearby) but <b>not sitting in water</b>. To cook: boil in salted water (3–5 oz salt per gallon) 10–15 minutes, then a couple of minutes in cold water.</p>
+      <p>Keep crab cool and damp, with a towel soaked in seawater over them and ice nearby, but don't leave them sitting in water. To cook, boil them 10 to 15 minutes in salted water (3 to 5 oz of salt per gallon), then cool them in cold water for a couple of minutes.</p>
     </section>
 
-    <section id="clams" tabindex="-1">
-      <h2><span class="tag tag-clam">Clams</span> Clams &amp; oysters (Puget Sound beaches)</h2>
-      <p>There are two different games in Washington:</p>
+    <section class="card" id="clams" tabindex="-1">
+      <h2>Clams and oysters</h2>
+      <p>Washington has two different kinds of clamming:</p>
       <ul>
-        <li><b>Hardshell clams and oysters</b> on Puget Sound and Hood Canal beaches: dug with a <b>shovel, garden fork or rake</b> at low tide. This is what the teal dots on the map are.</li>
-        <li><b>Razor clams</b> on the ocean beaches: dug with a <b>clam gun</b> (your tube) or a narrow clam shovel, only on announced dig days. See <a href="#razors">razor clams</a> below.</li>
+        <li><b>Hardshell clams and oysters</b> on Puget Sound and Hood Canal beaches. These are dug with a shovel, garden fork or rake at low tide, and they're what the teal dots on the map show.</li>
+        <li><b>Razor clams</b> on the ocean beaches, dug with a clam gun or narrow shovel, and only on announced dig days. See <a href="#razors">razor clams</a>.</li>
       </ul>
-      <p class="tip">Your clam gun is built for razor clams in open-ocean sand. On rocky or gravelly Puget Sound beaches a short shovel or garden fork works much better.</p>
+      <p class="aside">A clam gun is built for razor clams in open-ocean sand. On rocky, gravelly Puget Sound beaches a short shovel or garden fork works much better.</p>
 
-      <h3>When: low tide</h3>
-      <p>Clams live in the band of beach that's only uncovered at low tide. The lower the tide, the more beach you can reach; <b>minus tides</b> (below 0 ft) are the best days. Use the <a href="./#tides">tide strip</a> and arrive about an hour before low; work your way down as the water drops and head up as it turns. In winter the big minus tides are mostly at night, so bring a headlamp. Spring and summer minus tides are in daylight.</p>
-      <p class="tip">Tide times shift with location; the strip is Seattle. Hood Canal and the South Sound run later.</p>
+      <h3>Timing</h3>
+      <p>Clams live in the strip of beach that's only uncovered at low tide. The lower the tide, the more beach you can reach, and minus tides (below 0 ft) are the best. Check the <a href="./#tides">tide list</a> and arrive about an hour before low. Work down the beach as the water drops, and move back up when it turns. In winter the big minus tides come at night, so bring a headlamp. In spring and summer they're in daylight.</p>
 
-      <h3>How to find them</h3>
+      <h3>Finding them</h3>
       <ul>
-        <li>Look for <b>"shows"</b>: small holes or squirts of water when you step near. Clams pull in their siphons and leave a hole.</li>
-        <li>Manila and native littleneck clams sit in the top few inches of gravel/sand mix. Rake or turn the top layer.</li>
-        <li>Butter clams are deeper, around a foot. Cockles sit almost at the surface.</li>
-        <li>Oysters lie on top of the beach, usually on rocks and gravel.</li>
+        <li>Look for "shows": small holes, or squirts of water when you step nearby. They're where a clam pulled in its siphon.</li>
+        <li>Manila and native littleneck clams sit in the top few inches of the gravel and sand. Rake or turn over the top layer.</li>
+        <li>Butter clams sit deeper, around a foot down. Cockles sit almost at the surface. Oysters lie on top, usually on rock and gravel.</li>
       </ul>
-      <p class="tip">Depths and "where they sit" are common clamming knowledge, not WDFW rules.</p>
+      <p class="aside">These depths are general clamming knowledge, not WDFW rules.</p>
 
-      <h3>What you can keep (per person, per day)</h3>
-      <table class="rules">
-        <tr><th>Species</th><th>Daily limit</th><th>Min size</th></tr>
-        <tr><td>Clams (manila, littleneck, butter, cockle, varnish…)</td><td>40 total, <b>not over 10 lb</b> in the shell</td><td>1½" (manila, littleneck, butter); 2½" cockles</td></tr>
-        <tr><td>Oysters</td><td>18</td><td>2½"</td></tr>
-        <tr><td>Mussels</td><td>10 lb in the shell</td><td>—</td></tr>
-        <tr><td>Geoduck</td><td><b>The first one you dig</b>, any size or condition</td><td>—</td></tr>
-        <tr><td>Horse clams</td><td><b>The first seven you dig</b>, any size or condition</td><td>—</td></tr>
+      <h3>Limits, per person per day</h3>
+      <table class="t">
+        <tr><th>Species</th><th>Limit</th><th>Min size</th></tr>
+        <tr><td>Clams (manila, littleneck, butter, cockle, varnish and others)</td><td>40 total, and no more than 10 lb in the shell</td><td>1½" (manila, littleneck, butter); cockles 2½"</td></tr>
+        <tr><td>Oysters</td><td>18</td><td class="n">2½"</td></tr>
+        <tr><td>Mussels</td><td>10 lb in the shell</td><td>None</td></tr>
+        <tr><td>Geoduck</td><td>The first one you dig, any size or condition</td><td>None</td></tr>
+        <tr><td>Horse clams</td><td>The first seven you dig, any size or condition</td><td>None</td></tr>
       </table>
-      <p>Size is measured across the longest part of the shell. Only clams, mussels and oysters may be taken; snails, sea stars and shore crabs stay.</p>
+      <p>Size is measured across the longest part of the shell. You may only take clams, mussels and oysters. Snails, sea stars and shore crabs stay on the beach.</p>
 
       <h3>Beach rules that get people ticketed</h3>
       <ul>
-        <li><b>Your own container.</b> Each person's limit goes in a separate bag or container (bags can share one bucket). Kids collecting a limit use their own.</li>
-        <li><b>Measure as you dig</b>, not later at the picnic table. Put undersized clams back in the hole.</li>
-        <li><b>Fill your holes</b> back to beach level before moving. Puget Sound doesn't have the waves to do it for you, and open holes kill the clams around them.</li>
-        <li><b>Shuck oysters on the beach</b> where you found them and leave the shells at the same tide height. No oysters in the shell off the beach, and no cooking them on the beach.</li>
+        <li><b>Your own container.</b> Each person's limit goes in a separate bag or container, though bags can share one bucket. Kids keeping a limit need their own.</li>
+        <li><b>Measure as you go,</b> not later at the picnic table. Put undersized clams back in the hole.</li>
+        <li><b>Fill in your holes</b> before you move on. Puget Sound doesn't have the waves to fill them, and open holes kill the clams around them.</li>
+        <li><b>Shuck oysters on the beach</b> where you found them, and leave the shells at the same tide level. Oysters can't leave the beach in the shell or be cooked on it.</li>
         <li>Never move shellfish or shells from one beach to another.</li>
       </ul>
     </section>
 
-    <section id="razors" tabindex="-1">
-      <h2>Razor clams (ocean beaches)</h2>
-      <p>This is where your clam gun shines. Razor digging is a separate program: <b>beaches open only on dig days WDFW announces</b> after toxin tests come back clean.</p>
+    <section class="card" id="razors" tabindex="-1">
+      <h2>Razor clams</h2>
+      <p>This is what your clam gun is for. Ocean beaches open only on dig days WDFW announces after toxin tests come back clean.</p>
       <ul>
-        <li><b>Beaches:</b> Long Beach, Twin Harbors, Copalis, Mocrocks, Kalaloch.</li>
-        <li><b>Current digs (as of Dec 20):</b> Dec 21–27 at Copalis, Mocrocks and Twin Harbors. Long Beach postponed (marine toxins); Kalaloch not open. Always check the <a href="https://wdfw.wa.gov/fishing/shellfishing-regulations/razor-clams" target="_blank" rel="noopener">razor clam page</a> first.</li>
-        <li><b>Limit: 15 per person, and you must keep the first 15 you dig</b>, whatever the size or condition (no high-grading). Separate container each.</li>
-        <li><b>Timing:</b> Oct–mid-March digs are on afternoon/evening low tides; spring digs are morning tides. Most success is <b>1–2 hours before low tide</b>.</li>
-        <li><b>Driving:</b> 25 mph on the beach, enter at marked access points, stay on hard sand near the high-tide line.</li>
+        <li><b>Beaches:</b> Long Beach, Twin Harbors, Copalis, Mocrocks and Kalaloch.</li>
+        <li><b>Current digs (as of Dec 20):</b> Dec 21–27 at Copalis, Mocrocks and Twin Harbors. Long Beach is postponed for marine toxins, and Kalaloch isn't open. Check the <a href="https://wdfw.wa.gov/fishing/shellfishing-regulations/razor-clams" target="_blank" rel="noopener">razor clam page</a> before you go.</li>
+        <li><b>Limit:</b> 15 per person, and you must keep the first 15 you dig, whatever their size or condition. Each digger uses their own container.</li>
+        <li><b>Timing:</b> from October to mid-March digs are on afternoon and evening low tides; in spring they're on morning tides. Most clams come up in the 1 to 2 hours before low tide.</li>
+        <li><b>Driving on the beach:</b> 25 mph, enter only at marked access points, and stay on the hard sand near the high-tide line.</li>
       </ul>
       <h3>Using the clam gun</h3>
-      <ol>
-        <li>Walk the wet sand near the surf and look for a <b>show</b>: a dimple, a doughnut-shaped ring, or a keyhole-shaped hole. You can also thump the sand with your foot or the gun to make clams show.</li>
+      <ol class="steps">
+        <li>Walk the wet sand near the surf and look for a show: a dimple, a doughnut-shaped ring or a keyhole-shaped hole. Thumping the sand with your foot can make clams show.</li>
         <li>Center the gun over the show and push it straight down, twisting a little, to about handle depth.</li>
-        <li>Cover the air hole on the handle with your thumb and pull up; the suction lifts the sand plug. Release the thumb to drop the plug.</li>
-        <li>Grab the clam from the plug or the hole quickly, since they dig fast. Wear gloves: the shells are sharp.</li>
+        <li>Cover the air hole on the handle with your thumb and pull up. Suction lifts out a plug of sand. Lift your thumb to drop the plug.</li>
+        <li>Grab the clam from the plug or the hole quickly, because they dig fast. Wear gloves; the shells are sharp.</li>
       </ol>
-      <p class="tip">Clam-gun steps are standard technique, not from WDFW. WDFW's own cleaning method: rinse off sand, pour about a quart of boiling water over 15 clams, wait ~10 seconds, cool in cold tap water, then pop the meat out. Carry them home dry and cool, not in seawater, fresh water or straight on ice.</p>
+      <p class="aside">The clam-gun steps are standard technique, not WDFW instructions. WDFW's cleaning method: rinse off the sand, pour about a quart of boiling water over 15 clams, wait about 10 seconds, cool them in cold tap water, then pop the meat out. Take them home dry and cool, not in seawater, fresh water or directly on ice.</p>
     </section>
 
-    <section id="safety" tabindex="-1">
-      <h2>Safety: biotoxins and vibrio</h2>
+    <section class="card" id="safety" tabindex="-1">
+      <h2>Safety</h2>
       <ul>
-        <li><b>Paralytic Shellfish Poison (PSP)</b> comes from algae and builds up in clams, mussels, oysters (and crab guts). <b>Cooking and freezing don't destroy it</b>, and toxic shellfish look and taste normal. Only lab testing finds it, which is why the DOH map exists. Red water is rarely the sign; clear water doesn't mean safe.</li>
-        <li><b>Crab:</b> discard the guts ("crab butter"), which can hold toxins.</li>
-        <li><b>Vibrio</b> (summer bacteria): cook shellfish to 145°F internal for 15 seconds, keep them cold, harvest as the tide goes out, and don't use shellfish that sat in the sun more than an hour.</li>
-        <li><b>Tides kill people too.</b> Watch for the incoming tide on sand flats, and don't wade out where you can get cut off.</li>
+        <li><b>Paralytic Shellfish Poison (PSP)</b> comes from algae and builds up in clams, mussels and oysters, and in crab guts. Cooking and freezing don't destroy it, and toxic shellfish look and taste normal. Only lab tests find it, which is why the DOH map exists. Red water is rarely a sign, and clear water doesn't mean safe.</li>
+        <li><b>Crab:</b> throw out the guts (the "crab butter"), which can hold toxins.</li>
+        <li><b>Vibrio</b> is a bacteria that's worst in summer. Cook shellfish to 145°F inside for 15 seconds, keep them cold, harvest while the tide is going out, and skip any that sat in the sun for more than an hour.</li>
+        <li><b>Watch the tide.</b> On sand flats the water comes back fast. Don't wade out somewhere you could get cut off.</li>
       </ul>
-      <p>DOH biotoxin hotline: <a href="tel:18005625632">1-800-562-5632</a>.</p>
     </section>
 
-    <section id="checklist" tabindex="-1">
+    <section class="card" id="checklist" tabindex="-1">
       <h2>First-trip checklist</h2>
-      <p><b>Crabbing</b></p>
-      <ul class="checklist">
-        <li>License + Puget Sound endorsement + catch record card (and a pen)</li>
+      <h3>Crabbing</h3>
+      <ul class="check">
+        <li>License, Puget Sound endorsement, catch record card and a pen</li>
         <li>Area open on the map and on WDFW today</li>
-        <li>Ring net or pot, marked red/white buoy, sinking line, weight</li>
-        <li>Bait + bait cage, crab caliper, gloves, cooler with damp towel and ice</li>
+        <li>Ring net or pot, marked red-and-white buoy, sinking line, weight</li>
+        <li>Bait and bait cage, crab caliper, gloves, cooler with a damp towel and ice</li>
       </ul>
-      <p><b>Clamming</b></p>
-      <ul class="checklist">
+      <h3>Clamming</h3>
+      <ul class="check">
         <li>License</li>
-        <li>Beach teal on the map (WDFW + DOH open), species you want not on the closed list</li>
+        <li>Beach teal on the map, with what you want to dig not on its closed list</li>
         <li>Low tide picked, arriving an hour early (headlamp in winter)</li>
         <li>Shovel or fork (clam gun for razors), one container per person, gloves, boots</li>
-        <li>Something to measure 1½" and 2½", oyster knife if going for oysters</li>
+        <li>Something to measure 1½" and 2½", and an oyster knife for oysters</li>
       </ul>
     </section>
 
-    <section id="links" tabindex="-1" style="border-bottom:0">
+    <section class="card" id="links" tabindex="-1">
       <h2>Official sources</h2>
-      <ul class="links">
-        <li><a href="https://wdfw.wa.gov/fishing/shellfishing-regulations/crab" target="_blank" rel="noopener">WDFW crab rules by area<span>Seasons, limits, gear</span></a></li>
-        <li><a href="https://wdfw.wa.gov/fishing/basics/recreational-crabbing-puget-sound" target="_blank" rel="noopener">WDFW: crabbing in Puget Sound<span>Beginner basics with photos (male vs female)</span></a></li>
-        <li><a href="https://wdfw.wa.gov/places-to-go/shellfish-beaches" target="_blank" rel="noopener">WDFW shellfish beaches<span>Per-beach seasons and species</span></a></li>
-        <li><a href="https://wdfw.wa.gov/fishing/shellfishing-regulations/razor-clams" target="_blank" rel="noopener">WDFW razor clams<span>Dig dates and beaches</span></a></li>
-        <li><a href="https://wdfw.wa.gov/fishing/basics/digging-razor-clams" target="_blank" rel="noopener">WDFW: how to dig razor clams<span>Shows, cleaning</span></a></li>
-        <li><a href="https://wdfw.wa.gov/fishing/regulations/emergency-rules" target="_blank" rel="noopener">WDFW emergency rules<span>In-season changes override everything</span></a></li>
-        <li><a href="https://wdfw.wa.gov/licenses/fishing" target="_blank" rel="noopener">WDFW licenses<span>Buy online; current prices</span></a></li>
-        <li><a href="https://fortress.wa.gov/doh/biotoxin/biotoxin.html" target="_blank" rel="noopener">DOH shellfish safety map<span>Check the day you go</span></a></li>
+      <ul class="rows links">
+        <li><a href="https://wdfw.wa.gov/fishing/shellfishing-regulations/crab" target="_blank" rel="noopener">WDFW crab rules by area<small>Seasons, limits, gear</small></a></li>
+        <li><a href="https://wdfw.wa.gov/fishing/basics/recreational-crabbing-puget-sound" target="_blank" rel="noopener">WDFW: crabbing in Puget Sound<small>Basics with photos, including male vs female</small></a></li>
+        <li><a href="https://wdfw.wa.gov/places-to-go/shellfish-beaches" target="_blank" rel="noopener">WDFW shellfish beaches<small>Seasons and species for each beach</small></a></li>
+        <li><a href="https://wdfw.wa.gov/fishing/shellfishing-regulations/razor-clams" target="_blank" rel="noopener">WDFW razor clams<small>Dig dates and beaches</small></a></li>
+        <li><a href="https://wdfw.wa.gov/fishing/basics/digging-razor-clams" target="_blank" rel="noopener">WDFW: digging razor clams<small>Shows and cleaning</small></a></li>
+        <li><a href="https://wdfw.wa.gov/fishing/regulations/emergency-rules" target="_blank" rel="noopener">WDFW emergency rules<small>In-season changes override everything</small></a></li>
+        <li><a href="https://wdfw.wa.gov/licenses/fishing" target="_blank" rel="noopener">WDFW licenses<small>Buy online, current prices</small></a></li>
+        <li><a href="https://fortress.wa.gov/doh/biotoxin/biotoxin.html" target="_blank" rel="noopener">DOH shellfish safety map<small>Check the day you go</small></a></li>
       </ul>
-      <p class="fine">Unofficial beginner summary, not legal advice. Prices are 2026 resident fees for ages 16–69. When this page and WDFW disagree, WDFW wins.</p>
     </section>
+
+    <p class="footer small">Unofficial beginner summary, not legal advice. Prices are 2026 resident fees for ages 16 to 69. Where this page and WDFW disagree, WDFW is right.</p>
   </main>
 </body>
 </html>
