@@ -55,7 +55,8 @@ a { color: inherit; text-decoration-color: color-mix(in srgb, currentColor 40%, 
 .top { max-width: 760px; margin: 0 auto; padding: max(26px, calc(env(safe-area-inset-top) + 14px)) 16px 16px; }
 .eyebrow { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-on-ground); opacity: 0.8; }
 h1 { margin: 0; font-size: clamp(30px, 9vw, 44px); font-weight: 800; line-height: 1; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-on-ground); text-shadow: 0 2px 16px rgba(5, 20, 30, 0.35); }
-.tabs { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 6px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 6px; }
+[hidden] { display: none !important; }
 .tabs a {
   font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
   color: var(--ink-on-ground); opacity: 0.72; text-decoration: none;
@@ -95,8 +96,8 @@ h3:first-child { margin-top: 0; }
 .keys { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 10px 16px 12px; }
 .keys span { display: inline-flex; align-items: center; gap: 5px; }
 .key { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
-.k-crab { border-radius: 2px; background: rgba(242, 138, 60, 0.6); box-shadow: inset 0 0 0 1.5px var(--crab); }
-.k-crab-off { border-radius: 2px; background: rgba(120, 138, 160, 0.3); box-shadow: inset 0 0 0 1.5px #7d8fa6; }
+.k-crab { border-radius: 2px; background: rgba(242, 138, 60, 0.7); width: 11px; height: 11px; }
+.k-crab-off { border-radius: 2px; background: transparent; border: 1.5px dashed var(--muted); width: 11px; height: 11px; }
 .k-open { background: var(--clam); }
 .k-cond { background: rgba(79, 209, 184, 0.3); box-shadow: inset 0 0 0 1.5px var(--clam); }
 .k-closed { background: var(--closed); }

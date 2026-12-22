@@ -19,10 +19,9 @@
     <p class="eyebrow">Puget Sound · Washington</p>
     <h1>Shellfish</h1>
     <nav class="tabs" aria-label="Sections">
-      <a href="#crab">Crab</a>
-      <a href="#clams">Clams</a>
-      <a href="#razors">Razors</a>
-      <a href="#tides">Tides</a>
+      <a href="#crab" data-tab="crab">Crab</a>
+      <a href="#clams" data-tab="clams">Clams &amp; Oysters</a>
+      <a href="#razors" data-tab="razors">Razors</a>
       <a href="guide.html">Guide</a>
     </nav>
   </header>
@@ -30,18 +29,25 @@
   <main>
     <section class="card flush" id="map-card">
       <div id="map" role="region" aria-label="Map of crab areas and shellfish beaches"></div>
-      <p class="keys small muted">
-        <span><i class="key k-crab"></i>Crab open</span>
-        <span><i class="key k-crab-off"></i>Crab closed</span>
-        <span><i class="key k-open"></i>Beach open</span>
+      <p class="keys small muted" data-view="crab">
+        <span><i class="key k-crab"></i>Open for crab</span>
+        <span><i class="key k-crab-off"></i>Closed</span>
+      </p>
+      <p class="keys small muted" data-view="clams" hidden>
+        <span><i class="key k-open"></i>Open</span>
         <span><i class="key k-cond"></i>Conditional</span>
-        <span><i class="key k-closed"></i>Closed</span>
         <span><i class="key k-tox"></i>Health closure</span>
-        <span><i class="key k-razor"></i>Razor dig</span>
+        <span><i class="key k-closed"></i>Season closed</span>
+      </p>
+      <p class="keys small muted" data-view="razors" hidden>
+        <span><i class="key k-razor"></i>Dig today</span>
+        <span><i class="key k-razor-next"></i>Dig coming up</span>
+        <span><i class="key k-razor-tox"></i>Toxin closure</span>
+        <span><i class="key k-razor-off"></i>Closed</span>
       </p>
     </section>
 
-    <section class="card" id="crab" tabindex="-1">
+    <section class="card" id="crab-card" data-view="crab">
       <div class="section-head">
         <h2>Crab</h2>
         <span class="small muted" id="crab-sub"></span>
@@ -50,19 +56,19 @@
       <div id="crab-list"></div>
     </section>
 
-    <section class="card" id="tides" tabindex="-1">
+    <section class="card" id="tides" data-view="clams" hidden>
       <div class="section-head">
         <h2>Low tides · Seattle</h2>
         <span class="small muted">Next 14 days</span>
       </div>
       <p id="tides-error" class="error small" hidden></p>
       <div id="tide-strip" class="tide-strip" aria-live="polite"><span class="small muted">Loading…</span></div>
-      <p class="small muted note">Feet above MLLW at NOAA 9447130. Minus tides in teal are the best clamming. Hood Canal and South Sound run later.</p>
+      <p class="small muted note">Feet above MLLW at NOAA 9447130. Minus tides in teal are best for clams and oysters. Hood Canal and South Sound run later.</p>
     </section>
 
-    <section class="card" id="clams" tabindex="-1">
+    <section class="card" id="clams-card" data-view="clams" hidden>
       <div class="section-head">
-        <h2>Open beaches</h2>
+        <h2>Open for clams &amp; oysters</h2>
         <span class="small muted">From Seattle</span>
       </div>
       <p id="beach-error" class="error small" hidden></p>
@@ -70,7 +76,7 @@
       <p id="beach-updated" class="small muted note"></p>
     </section>
 
-    <section class="card" id="razors" tabindex="-1">
+    <section class="card" id="razors-card" data-view="razors" hidden>
       <div class="section-head">
         <h2>Razor clams</h2>
         <span class="small muted" id="razor-sub"></span>
@@ -82,16 +88,16 @@
       <p id="razor-note" class="small muted note"></p>
     </section>
 
-    <section class="card" id="check" tabindex="-1">
+    <section class="card" id="check">
       <h2>Check before you go</h2>
       <ul class="rows links">
         <li><a href="guide.html">Beginner guide<small>Licenses, gear, limits, how it all works</small></a></li>
-        <li><a href="https://fortress.wa.gov/doh/biotoxin/biotoxin.html" target="_blank" rel="noopener">DOH shellfish safety map<small>Biotoxin and pollution closures</small></a></li>
-        <li><a href="https://wdfw.wa.gov/fishing/shellfishing-regulations/crab" target="_blank" rel="noopener">WDFW crab seasons<small>Area dates and limits</small></a></li>
-        <li><a href="https://wdfw.wa.gov/places-to-go/shellfish-beaches" target="_blank" rel="noopener">WDFW shellfish beaches<small>Per-beach seasons and species</small></a></li>
-        <li><a href="https://wdfw.wa.gov/fishing/shellfishing-regulations/razor-clams" target="_blank" rel="noopener">WDFW razor clam digs<small>Dig dates, changes and cancellations</small></a></li>
+        <li data-view="clams razors"><a href="https://fortress.wa.gov/doh/biotoxin/biotoxin.html" target="_blank" rel="noopener">DOH shellfish safety map<small>Biotoxin and pollution closures</small></a></li>
+        <li data-view="crab"><a href="https://wdfw.wa.gov/fishing/shellfishing-regulations/crab" target="_blank" rel="noopener">WDFW crab seasons<small>Area dates and limits</small></a></li>
+        <li data-view="clams"><a href="https://wdfw.wa.gov/places-to-go/shellfish-beaches" target="_blank" rel="noopener">WDFW shellfish beaches<small>Per-beach seasons and species</small></a></li>
+        <li data-view="razors"><a href="https://wdfw.wa.gov/fishing/shellfishing-regulations/razor-clams" target="_blank" rel="noopener">WDFW razor clam digs<small>Dig dates, changes and cancellations</small></a></li>
         <li><a href="https://wdfw.wa.gov/fishing/regulations/emergency-rules" target="_blank" rel="noopener">WDFW emergency rules<small>In-season changes override everything</small></a></li>
-        <li><a href="https://tidesandcurrents.noaa.gov/stationhome.html?id=9447130" target="_blank" rel="noopener">NOAA Seattle tides<small>Full predictions</small></a></li>
+        <li data-view="clams"><a href="https://tidesandcurrents.noaa.gov/stationhome.html?id=9447130" target="_blank" rel="noopener">NOAA Seattle tides<small>Full predictions</small></a></li>
       </ul>
     </section>
 
