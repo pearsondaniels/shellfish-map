@@ -25,3 +25,7 @@ curl -G 'https://geodataservices.wdfw.wa.gov/arcgis/rest/services/FP_Projects/Re
 
 ## Local preview
 `python3 -m http.server 8000` then open http://localhost:8000
+
+## Guide photos
+
+`images/*.jpg` are freely licensed Wikimedia Commons photos, resized to 800 px. `images/credits.json` holds author, license and source page for each; the guide shows the credit under every photo and in a Photo credits list. Keep credits.json in step if you swap a photo.

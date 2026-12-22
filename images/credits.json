@@ -1,0 +1,101 @@
+{
+ "dungeness": {
+  "label": "Dungeness crab",
+  "title": "File:DungenessCrab.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:DungenessCrab.jpg",
+  "artist": "Dan Boone",
+  "license": "Public domain",
+  "licenseUrl": "",
+  "note": "resized"
+ },
+ "redrock": {
+  "label": "Red rock crab",
+  "title": "File:Cancer productus.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Cancer_productus.jpg",
+  "artist": "Taollan82; Kirt L. Onthank",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "note": "resized"
+ },
+ "manila": {
+  "label": "Manila clam",
+  "title": "File:Ruditapes philippinarum 2024.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Ruditapes_philippinarum_2024.jpg",
+  "artist": "Naturalist LJ",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+  "note": "resized"
+ },
+ "littleneck": {
+  "label": "Native littleneck",
+  "title": "File:Leukoma staminea 01.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Leukoma_staminea_01.jpg",
+  "artist": "H. Zell",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "note": "resized"
+ },
+ "butter": {
+  "label": "Butter clam",
+  "title": "File:Butter clam close up.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Butter_clam_close_up.jpg",
+  "artist": "Cody Logan (aka clpo13)",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "note": "resized"
+ },
+ "cockle": {
+  "label": "Heart cockle",
+  "title": "File:Clinocardium nuttallii (basket cockle) (Puget Sound, Washington State, USA) 1.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Clinocardium_nuttallii_(basket_cockle)_(Puget_Sound,_Washington_State,_USA)_1.jpg",
+  "artist": "James St. John",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "note": "resized"
+ },
+ "varnish": {
+  "label": "Varnish clam",
+  "title": "File:Nuttallia obscurata (exterior).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Nuttallia_obscurata_(exterior).jpg",
+  "artist": "Jordanroderick",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "note": "resized"
+ },
+ "horse": {
+  "label": "Horse clam siphons",
+  "title": "File:Horse clam siphons (485996772).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Horse_clam_siphons_(485996772).jpg",
+  "artist": "Minette Layne from Seattle, Washington, USA",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "note": "resized"
+ },
+ "geoduck": {
+  "label": "Geoduck",
+  "title": "File:Geoduck held in two hands.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Geoduck_held_in_two_hands.jpg",
+  "artist": "The Evergreen State College",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+  "note": "resized"
+ },
+ "oyster": {
+  "label": "Pacific oyster",
+  "title": "File:Pacific oyster from Brofjorden on a chopping board in Tuntorp.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Pacific_oyster_from_Brofjorden_on_a_chopping_board_in_Tuntorp.jpg",
+  "artist": "W.carter",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "note": "resized"
+ },
+ "razor": {
+  "label": "Pacific razor clam",
+  "title": "File:Siliqua patula (Pacific razor clam) 3.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Siliqua_patula_(Pacific_razor_clam)_3.jpg",
+  "artist": "James St. John",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "note": "resized"
+ }
+}

@@ -11,7 +11,8 @@ cd "$(dirname "$0")"
 
 REGION="${REGION:-us-west-2}"
 STATE=.deploy.env
-SITE_FILES=(index.html guide.html app.js styles.css icon.svg data/crab-seasons.json data/crab-areas.geojson data/razor-digs.json data/razor-beaches.geojson)
+SITE_FILES=(index.html guide.html app.js styles.css icon.svg data/crab-seasons.json data/crab-areas.geojson data/razor-digs.json data/razor-beaches.geojson images/credits.json)
+SITE_FILES+=(images/*.jpg)
 CACHING_OPTIMIZED=658327ea-f89d-4fab-a63d-7e88639e58f6     # AWS managed cache policy
 SECURITY_HEADERS=67f7725c-6f97-4210-82d7-5512b31e9d03      # AWS managed response headers policy
 
@@ -85,12 +86,15 @@ fi
 
 echo "Uploading site to s3://$BUCKET"
 for f in "${SITE_FILES[@]}"; do
+  cache="public, max-age=300"
   case "$f" in
     *.html) type=text/html ;; *.js) type=application/javascript ;; *.css) type=text/css ;;
     *.svg) type=image/svg+xml ;; *.geojson) type=application/geo+json ;; *.json) type=application/json ;;
+    *.jpg) type=image/jpeg; cache="public, max-age=86400" ;;
   esac
-  aws s3 cp "$f" "s3://$BUCKET/$f" --content-type "$type; charset=utf-8" \
-    --cache-control "public, max-age=300" --only-show-errors
+  case "$type" in image/jpeg) ctype=$type ;; *) ctype="$type; charset=utf-8" ;; esac
+  aws s3 cp "$f" "s3://$BUCKET/$f" --content-type "$ctype" \
+    --cache-control "$cache" --only-show-errors
 done
 
 aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths '/*' \
