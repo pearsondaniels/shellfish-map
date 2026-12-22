@@ -7,6 +7,8 @@ Live: https://d26gyjqmwg1d6d.cloudfront.net/ (deep links `#crab`, `#clams`, `#ti
 ## Files
 - `index.html`, `styles.css`, `app.js`: the page. Leaflet 1.9.4 from cdnjs; OSM tiles.
 - `data/crab-seasons.json`: **update each June** (and whenever WDFW changes dates). Inclusive dates, Pacific time.
+- `data/razor-digs.json`: **update whenever WDFW announces digs** (about a week before each series). Copy dates, low tides and beaches from https://wdfw.wa.gov/fishing/shellfishing-regulations/razor-clams; mark each `approved` or `tentative`.
+- `data/razor-beaches.geojson`: the five razor beaches as shoreline lines, built once from OpenStreetMap coastline (ODbL, credited in the map attribution).
 - `data/crab-areas.geojson`: WDFW marine area polygons, fetched once (see below).
 - `deploy.sh`: creates the S3 bucket, OAC and CloudFront distribution on first run (ids saved in `.deploy.env`); later runs upload and invalidate.
 
