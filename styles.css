@@ -101,6 +101,10 @@ h3:first-child { margin-top: 0; }
 .k-cond { background: rgba(79, 209, 184, 0.3); box-shadow: inset 0 0 0 1.5px var(--clam); }
 .k-closed { background: var(--closed); }
 .k-tox { background: var(--tox); }
+.k-razor, .k-razor-next, .k-razor-off, .k-razor-tox { width: 14px; height: 5px; border-radius: 3px; background: var(--clam); }
+.k-razor-next { background: repeating-linear-gradient(90deg, var(--clam) 0 3px, transparent 3px 6px); }
+.k-razor-off { background: var(--closed); }
+.k-razor-tox { background: var(--tox); }
 
 /* Plain rows (crab areas, beaches, links) */
 .rows { list-style: none; margin: 0; padding: 0; }
@@ -114,8 +118,18 @@ h3:first-child { margin-top: 0; }
 .row .side small { display: block; color: var(--muted); font-size: 11px; }
 .st-open { color: var(--crab-ink); font-weight: 700; }
 .st-closed { color: var(--muted); font-weight: 600; }
+.st-clam { color: var(--clam-ink); font-weight: 700; }
+.st-tox { color: var(--tox); font-weight: 600; }
+.cal-head { margin-top: 16px; }
+.cal .dig { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 13px; }
+.cal .when { color: var(--muted); }
+.cal .when b { color: var(--text); font-weight: 600; display: block; }
+.cal .where { text-align: right; }
+.cal .where small { display: block; color: var(--muted); font-size: 11px; }
+.cal .tent .when b, .cal .tent .where { opacity: 0.6; }
 .beach-list .side { color: var(--muted); }
 .beach-list .key { flex: none; }
+.more { all: unset; cursor: pointer; display: flex; align-items: center; min-height: 48px; width: 100%; font-weight: 600; font-size: 14px; color: var(--clam-ink); }
 
 .links a { display: block; padding: 11px 0; min-height: 48px; text-decoration: none; font-weight: 600; }
 .links small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
@@ -149,6 +163,8 @@ details.region summary .small { letter-spacing: 0; text-transform: none; font-we
   font-size: 10px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; padding: 2px 5px; white-space: nowrap;
 }
 .area-label.open { color: #ffb27a; }
+.area-label.razor { color: #bfeee4; }
+.area-label.razor.open { color: #4FD1B8; }
 .area-label::before { display: none; }
 .leaflet-popup-content-wrapper { border-radius: 12px; }
 .leaflet-popup-content { margin: 12px 14px; font-size: 14px; line-height: 1.4; }

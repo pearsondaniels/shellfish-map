@@ -11,7 +11,7 @@ cd "$(dirname "$0")"
 
 REGION="${REGION:-us-west-2}"
 STATE=.deploy.env
-SITE_FILES=(index.html guide.html app.js styles.css icon.svg data/crab-seasons.json data/crab-areas.geojson)
+SITE_FILES=(index.html guide.html app.js styles.css icon.svg data/crab-seasons.json data/crab-areas.geojson data/razor-digs.json data/razor-beaches.geojson)
 CACHING_OPTIMIZED=658327ea-f89d-4fab-a63d-7e88639e58f6     # AWS managed cache policy
 SECURITY_HEADERS=67f7725c-6f97-4210-82d7-5512b31e9d03      # AWS managed response headers policy
 

@@ -37,7 +37,7 @@
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   }).addTo(map);
   const onScheme = () => {
-    if (crabLayer) crabLayer.eachLayer((l) => l.setStyle(areaStyle({ open: l.options._open })));
+    if (crabLayer) crabLayer.eachLayer((l) => l.setStyle(areaStyle({ open: l.options._open }, l.options._coast)));
   };
   if (dark.addEventListener) dark.addEventListener('change', onScheme); else dark.addListener(onScheme);
   map.createPane('beaches').style.zIndex = 450;
@@ -48,13 +48,16 @@
 
   // Boundary lines contrast with the fill so neighbouring areas stay distinct:
   // white over the dark basemap, navy over the light one.
-  function areaStyle(st) {
+  function areaStyle(st, coast) {
     const edge = dark.matches ? 'rgba(255,255,255,0.9)' : 'rgba(14,34,56,0.8)';
+    // Ocean areas are huge; a lighter fill keeps the coast (and razor beaches) readable.
     return st && st.open
-      ? { color: edge, weight: 1.6, fillColor: COLORS.crab, fillOpacity: 0.55, _open: true }
+      ? { color: edge, weight: 1.6, fillColor: COLORS.crab, fillOpacity: coast ? 0.22 : 0.55, _open: true, _coast: !!coast }
       : { color: edge, weight: 1.2, opacity: 0.55, fillColor: '#788AA0', fillOpacity: 0.22, dashArray: '5 4', _open: false };
   }
   let openBounds = null;
+  let razorBounds = null;
+  const razorDoh = new Map();   // DOH layer status for the razor beaches, keyed by beach id
   let beachLayer = null;
   const markersByKey = new Map();
 
@@ -113,7 +116,7 @@
       const home = (cfg.regions || []).find((r) => r.home);
 
       const layer = L.geoJSON(geo, {
-        style: (f) => areaStyle(statuses.get(f.properties.AreaName)),
+        style: (f) => areaStyle(statuses.get(f.properties.AreaName), (byId.get(f.properties.AreaName) || {}).region === 'coast'),
         onEachFeature: (f, lyr) => {
           const a = byId.get(f.properties.AreaName);
           if (!a) return;
@@ -288,7 +291,12 @@
       if (data.error) throw new Error(data.error.message || 'ArcGIS error');
       if (!Array.isArray(data.features)) throw new Error('unexpected response');
       const fetched = new Date();
-      const beaches = mergeBeaches(data.features);
+      const all = mergeBeaches(data.features);
+      const beaches = all.filter((b) => {
+        const id = RAZOR_IDS[b.raw];
+        if (id) { razorDoh.set(id, b); return false; }   // drawn as razor shorelines instead
+        return true;
+      });
 
       if (beachLayer) beachLayer.remove();
       markersByKey.clear();
@@ -326,8 +334,10 @@
       list.innerHTML = '<li class="small muted">No open beaches right now.</li>';
       return;
     }
-    for (const b of open) {
+    const CAP = 12;
+    open.forEach((b, i) => {
       const li = document.createElement('li');
+      if (i >= CAP) li.hidden = true;
       const sub = [b.county, b.kind === 'cond' ? 'conditionally open' : '', b.species.length ? 'no ' + b.species.join(', ').toLowerCase() : '']
         .filter(Boolean).join(' · ');
       li.innerHTML = '<div class="row"><i class="key ' + (b.kind === 'open' ? 'k-open' : 'k-cond') + '"></i>' +
@@ -340,10 +350,141 @@
         if (m) setTimeout(() => m.openPopup(), 300);
       });
       list.appendChild(li);
+    });
+    if (open.length > CAP) {
+      const li = document.createElement('li');
+      li.innerHTML = '<button type="button" class="more">Show all ' + open.length + '</button>';
+      li.querySelector('button').addEventListener('click', () => {
+        list.querySelectorAll('li[hidden]').forEach((x) => { x.hidden = false; });
+        li.remove();
+      });
+      list.appendChild(li);
     }
   }
 
   function showMap() { $('map-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+
+  /* ---------- razor clams ---------- */
+  const RAZOR_IDS = { 'LONG BEACH': 'long-beach', 'TWIN HARBORS': 'twin-harbors', 'COPALIS': 'copalis', 'MOCROCKS': 'mocrocks', 'KALALOCH': 'kalaloch' };
+  const RAZOR_PAGE = 'https://wdfw.wa.gov/fishing/shellfishing-regulations/razor-clams';
+  let razorCfg = null;
+  const razorLines = new Map();
+
+  function digLabel(dig) {
+    const [hh, mm] = dig.low.split(':').map(Number);
+    const ft = (dig.ft < 0 ? '−' : '') + Math.abs(dig.ft).toFixed(1);
+    return fmtClock(hh, mm) + ' low, ' + ft + ' ft';
+  }
+  function dayName(ymd) {
+    const [y, m, d] = ymd.split('-').map(Number);
+    return DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] + ' ' + MONTHS[m - 1] + ' ' + d;
+  }
+
+  // today | upcoming | tentative | closed | none
+  function razorStatus(beach, cfg, today) {
+    if (beach.closed) return { kind: beach.toxin ? 'closed' : 'none', label: 'Closed', sub: beach.note || '' };
+    const mine = cfg.digs.filter((d) => d.beaches.includes(beach.id) && d.date >= today);
+    const now = mine.find((d) => d.date === today);
+    if (now && now.status === 'approved') return { kind: 'today', label: 'Dig today', sub: digLabel(now), dig: now };
+    if (now) return { kind: 'tentative', label: 'Tentative', sub: 'Today, not yet approved · ' + digLabel(now), dig: now };
+    const nextOk = mine.find((d) => d.status === 'approved');
+    if (nextOk) return { kind: 'upcoming', label: dayName(nextOk.date).replace(/^\w+ /, ''), sub: 'Next dig ' + dayName(nextOk.date) + ' · ' + digLabel(nextOk), dig: nextOk };
+    const nextT = mine[0];
+    if (nextT) return { kind: 'tentative', label: dayName(nextT.date).replace(/^\w+ /, ''), sub: 'Tentative ' + dayName(nextT.date) + ' · needs toxin approval', dig: nextT };
+    const last = cfg.digs.length ? cfg.digs[cfg.digs.length - 1].date : '';
+    return { kind: 'none', label: 'No digs', sub: today > last ? 'Schedule ended. Check WDFW' : (beach.note || 'None scheduled') };
+  }
+
+  function razorStyle(kind) {
+    const c = COLORS.clam;
+    switch (kind) {
+      case 'today': return { color: c, weight: 7, opacity: 1, dashArray: null, lineCap: 'round' };
+      case 'upcoming': return { color: c, weight: 6, opacity: 0.95, dashArray: '2 9', lineCap: 'round' };
+      case 'tentative': return { color: c, weight: 5, opacity: 0.5, dashArray: '2 9', lineCap: 'round' };
+      case 'closed': return { color: COLORS.tox, weight: 5, opacity: 0.8, dashArray: null, lineCap: 'round' };
+      default: return { color: COLORS.closed, weight: 5, opacity: 0.8, dashArray: null, lineCap: 'round' };
+    }
+  }
+
+  function razorPopup(b, st) {
+    const doh = razorDoh.get(b.id);
+    const color = { today: '#13977f', upcoming: '#13977f', tentative: 'inherit', closed: '#d6363c', none: 'inherit' }[st.kind];
+    const sp = doh && doh.species.length ? doh.species.join(', ').toLowerCase() : '';
+    return '<div class="pt">' + esc(b.name) + '</div>' +
+      '<div class="pm">Razor clam beach · ' + (st.dig ? esc(dayName(st.dig.date)) : 'coast') + '</div>' +
+      '<div class="ps" style="color:' + color + '">' + esc(st.kind === 'upcoming' ? 'Next dig ' + dayName(st.dig.date) : st.label) + '</div>' +
+      (st.sub ? '<div>' + esc(st.kind === 'upcoming' ? digLabel(st.dig) : st.sub) + '</div>' : '') +
+      (doh ? '<div class="pm" style="margin-top:6px">DOH map: ' + esc(String(doh.status || '').toLowerCase()) + (sp ? ' for ' + esc(sp) : '') + '</div>' : '') +
+      '<div class="pl"><a href="' + RAZOR_PAGE + '" target="_blank" rel="noopener">WDFW digs</a>' +
+      '<a href="' + DOH_MAP + '" target="_blank" rel="noopener">DOH map</a></div>';
+  }
+
+  async function loadRazors() {
+    const errBox = $('razor-error');
+    errBox.hidden = true;
+    try {
+      const [cfg, geo] = await Promise.all([getJSON('data/razor-digs.json'), getJSON('data/razor-beaches.geojson')]);
+      razorCfg = cfg;
+      const today = todayPacific();
+      const byId = new Map(cfg.beaches.map((b) => [b.id, b]));
+      const statuses = new Map(cfg.beaches.map((b) => [b.id, razorStatus(b, cfg, today)]));
+
+      razorLines.forEach((l) => l.remove());
+      razorLines.clear();
+      const bounds = L.latLngBounds([]);
+      for (const f of geo.features) {
+        const b = byId.get(f.properties.id);
+        if (!b) continue;
+        const st = statuses.get(b.id);
+        const latlngs = f.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+        // Dark casing under the coloured line so it reads over both basemaps.
+        const casing = L.polyline(latlngs, { pane: 'beaches', color: COLORS.navy, weight: razorStyle(st.kind).weight + 3, opacity: 0.55, lineCap: 'round', interactive: false });
+        const line = L.polyline(latlngs, Object.assign({ pane: 'beaches' }, razorStyle(st.kind))).bindPopup(() => razorPopup(b, st));
+        const grp = L.layerGroup([casing, line]).addTo(map);
+        L.tooltip({ permanent: true, direction: 'right', offset: [12, 0], className: 'area-label razor' + (st.kind === 'today' ? ' open' : ''), interactive: false })
+          .setLatLng(b.label).setContent(esc(b.name)).addTo(grp);
+        grp._line = line;
+        razorLines.set(b.id, grp);
+        bounds.extend(line.getBounds());
+      }
+      razorBounds = bounds.isValid() ? bounds.pad(0.15) : null;
+
+      const nToday = [...statuses.values()].filter((s) => s.kind === 'today').length;
+      $('razor-sub').textContent = nToday ? nToday + ' digging today' : 'Coast';
+
+      const list = $('razor-list');
+      list.innerHTML = '';
+      for (const b of cfg.beaches) {
+        const st = statuses.get(b.id);
+        const li = document.createElement('li');
+        const cls = st.kind === 'today' ? 'st-clam' : st.kind === 'closed' ? 'st-tox' : 'st-closed';  // toxin red, other closures gray
+        li.innerHTML = '<div class="row"><i class="key ' + ({ today: 'k-razor', upcoming: 'k-razor-next', tentative: 'k-razor-next', closed: 'k-razor-tox' }[st.kind] || 'k-razor-off') + '"></i>' +
+          '<span class="main"><b>' + esc(b.name) + '</b><small>' + esc(st.sub) + '</small></span>' +
+          '<span class="side"><span class="' + cls + '">' + esc(st.label) + '</span></span></div>';
+        li.addEventListener('click', () => {
+          const g = razorLines.get(b.id);
+          if (!g) return;
+          showMap();
+          map.fitBounds(g._line.getBounds(), { padding: [30, 30], maxZoom: 11 });
+          setTimeout(() => g._line.openPopup(), 300);
+        });
+        list.appendChild(li);
+      }
+
+      // Calendar: next few digs, approved first-class, tentative muted.
+      const upcoming = cfg.digs.filter((d) => d.date >= today).slice(0, 8);
+      const names = (ids) => ids.map((id) => (byId.get(id) || { name: id }).name).join(', ');
+      const cal = $('razor-cal');
+      cal.innerHTML = upcoming.length
+        ? upcoming.map((d) => '<li class="dig' + (d.status === 'tentative' ? ' tent' : '') + '"><span class="when"><b>' + esc(dayName(d.date)) + '</b>' +
+            esc(digLabel(d)) + '</span><span class="where">' + esc(names(d.beaches)) + (d.status === 'tentative' ? '<small>tentative</small>' : '') + '</span></li>').join('')
+        : '<li class="small muted">No digs listed. Check WDFW for new dates.</li>';
+      $('razor-note').textContent = cfg.hours + ' Schedule from WDFW, ' + fmtYMD(cfg.announced) + '. Tentative dates need toxin approval about a week ahead.';
+      if (location.hash === '#razors' && razorBounds) map.fitBounds(razorBounds);
+    } catch (e) {
+      showError(errBox, 'Razor clam digs didn\'t load (' + e.message + ').', loadRazors);
+    }
+  }
 
   /* ---------- tides ---------- */
   async function loadTides() {
@@ -420,6 +561,7 @@
     sec.focus({ preventScroll: true });
     if (id === 'crab' && crabBounds) map.fitBounds(crabBounds, { padding: [10, 10] });
     if (id === 'clams' && openBounds) map.fitBounds(openBounds, { padding: [20, 20] });
+    if (id === 'razors' && razorBounds) map.fitBounds(razorBounds);
   }
   window.addEventListener('hashchange', applyHash);
   // Re-fetch when the page comes back from the background (widget taps reopen a cached tab).
@@ -427,12 +569,12 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && Date.now() - lastLoad > 15 * 60 * 1000) {
       lastLoad = Date.now();
-      loadBeaches(); loadTides();
+      loadBeaches(); loadTides(); loadRazors();
     }
   });
 
   applyHash();
-  Promise.allSettled([loadCrab(), loadBeaches(), loadTides()]).then(() => {
+  Promise.allSettled([loadCrab(), loadBeaches(), loadTides(), loadRazors()]).then(() => {
     // Layout shifts as lists fill in; settle the deep-link scroll once everything is drawn.
     if (location.hash) applyHash();
   });
