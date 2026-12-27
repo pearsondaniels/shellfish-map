@@ -6,7 +6,7 @@ import puppeteer from 'puppeteer-core';
 const site = process.argv[2] || 'http://localhost:8000', chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const browser = await puppeteer.launch({ executablePath: chrome, headless: true }), scenes = JSON.parse(fs.readFileSync('data/scenes.json'));
 fs.mkdirSync('images/scenes', { recursive: true });
-const all = ['vashon', 'south-sound', 'hood-canal', 'central', 'whidbey', 'san-juans', 'coast'], only = process.argv.slice(3);   // name some to redraw only those
+const all = Object.keys(JSON.parse(fs.readFileSync('data/areas.json'))), only = process.argv.slice(3);   // name some to redraw only those
 await Promise.all((only.length ? only : all).map(async (id) => {
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.error(id, e.message));

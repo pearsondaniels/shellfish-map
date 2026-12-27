@@ -39,7 +39,7 @@
   }
 
   /* ---------- map ---------- */
-  const map = L.map('map', { minZoom: 6, maxZoom: 13, maxBounds: [[44, -131], [50.5, -118]], zoomSnap: 0.25, zoomDelta: 1, wheelPxPerZoomLevel: 90, zoomControl: false, maxBoundsViscosity: 0.8, zoomAnimation: true }).fitBounds(HOME);
+  const map = L.map('map', { minZoom: 6, maxZoom: 13, maxBounds: [[44, -131], [50.5, -118]], zoomSnap: 0.25, zoomDelta: 1, wheelPxPerZoomLevel: 90, zoomControl: false, maxBoundsViscosity: 0.8, zoomAnimation: true, fadeAnimation: false }).fitBounds(HOME);
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
   L.control.zoom({ position: 'bottomleft' }).addTo(map);
   const print = new L.PrintMap();   // goes on the map once the view, and for crab its areas, are known, so it is drawn only once
@@ -106,16 +106,18 @@
     return '<div class="sp"><p class="id"><span>' + esc(id) + '</span><span>' + esc(family) + '</span></p><p class="name">' + esc(name) + '</p><p class="status">' + (mark || '') + status + '</p><p class="st">' +
       rest.join('<br>') + '</p><p class="links">' + links.join('') + '</p></div>';
   }
-  const POPUP = { minWidth: 250, maxWidth: 290 };
+  const POPUP = { minWidth: 110, maxWidth: 200 };
   // One answer in the row under the header: what it is, the answer in large type, a line or two of detail (HTML).
   const fact = (label, value, ...detail) => '<div><p class="label">' + esc(label) + '</p><p class="big">' + esc(value) + '</p>' + detail.filter(Boolean).map((d) => '<p>' + d + '</p>').join('') + '</div>';
   // The third column: pages to look at before digging. Each says what it settles.
   const RULES = 'https://wdfw.wa.gov/fishing/regulations/emergency-rules', LICENSE = 'https://wdfw.wa.gov/licenses/fishing';
-  const checks = (...items) => '<details class="before"' + (small.matches ? '' : ' open') + '><summary class="label">Check Before You Go</summary><ul class="checks">' + items.concat([[RULES, 'Emergency rules', 'last-minute changes'], [LICENSE, 'Licenses', 'what you need to carry']])
-    .map(([href, text, why]) => '<li>' + link(href, text) + ' <span>' + esc(why) + '</span></li>').join('') + '</ul></details>';
-  // On a phone the list starts folded, so the map comes sooner
-  const small = matchMedia('(max-width: 620px)');
-  small.addEventListener('change', () => { for (const d of document.querySelectorAll('.before')) d.open = !small.matches; });
+  // On a phone the same list sits at the end of the page instead, so the map comes sooner.
+  const checks = (name, ...items) => {
+    const list = '<ul class="checks">' + items.concat([[RULES, 'Emergency rules', 'last-minute changes'], [LICENSE, 'Licenses', 'what you need to carry']])
+      .map(([href, text, why]) => '<li>' + link(href, text) + ' <span>' + esc(why) + '</span></li>').join('') + '</ul>';
+    $('check-' + name).innerHTML = list;
+    return '<div class="before"><p class="label">Check Before You Go</p>' + list + '</div>';
+  };
   // Closures under the first two answers, across both
   const alerts = (list) => { const l = list.filter(Boolean); return l.length ? '<div class="alerts">' + l.map((t) => '<p>' + t + '</p>').join('') + '</div>' : ''; };
   const pills = (names, solid) => '<span class="pills">' + names.map((n) => '<span' + (solid ? ' class="on"' : '') + '>' + esc(n) + '</span>').join('') + '</span>';
@@ -163,7 +165,8 @@
 
   const plainNote = (n) => n.replace(/^Pots; other gear open year-round$/, 'These dates are for crab pots. Other gear, like ring nets, is open all year.');
   function crabPopup(a, st) {
-    return specimen('Area ' + a.id, '', a.short, [st.label + (st.open ? ' through ' + st.end : ''), plainNote(st.note) || (st.open ? '' : st.detail)], [link(CRAB_PAGE, 'WDFW crab rules')]);
+    const why = st.open ? '' : st.detail, repeats = why.startsWith(st.label);   // "Closed", then "Closed for winter": say it once
+    return specimen('', '', a.id + ' ' + a.short, [repeats ? why : st.label + (st.open ? ' through ' + st.end.replace(/, \d{4}$/, '') : ''), plainNote(st.note) || (repeats ? '' : why)], [link(CRAB_PAGE, 'WDFW crab rules')]);
   }
 
   // The part of a ring where keep(point) is true, cut along a line of latitude (axis 1) or longitude (axis 0).
@@ -244,7 +247,7 @@
         fact('Open Now', open.length + ' of ' + cfg.areas.length + ' areas', shut.length && 'Closed: ' + esc(listing(shut.map((a) => a.short))) + '.') +
         (next ? fact('Next Closing', next[0].replace(/, \d{4}$/, ''), 'Last day for ' + next[1] + (next[1] > 1 ? ' areas.' : ' area.')) : '') +
         alerts(partly.map((a) => notice(a.short + ': ' + statuses.get(a.id).note[0].toLowerCase() + statuses.get(a.id).note.slice(1) + '.'))) +
-        checks([CRAB_PAGE, 'Crab seasons', 'dates and gear by area'], ['guide.html#crc', 'Catch record card', 'needed for Dungeness in the Sound']);
+        checks('crab', [CRAB_PAGE, 'Crab seasons', 'dates and gear by area'], ['guide.html#crc', 'Catch record card', 'needed for Dungeness in the Sound']);
     } catch (e) {
       print.addTo(map);   // still a map, without the areas
       showError(errBox, 'Crab areas didn\'t load (' + e.message + ').', loadCrab);
@@ -414,21 +417,17 @@
   }
 
   /* ---------- areas: the flat map chooses one, the drawing shows it close up ---------- */
-  // Neighbors share the same corner points, so their edges meet in one line. Vashon is a hole in Seattle & Kitsap.
-  // Drawn by eye through mid-channel. tide: the NOAA station that stands for the area. tag: where the name sits on the map.
-  const P = { nw: [-123.3, 49.02], ne: [-122.2, 49.02], sjW: [-123.3, 48.3], admW: [-122.98, 48.3], admE: [-122.2, 48.41],
-    hoodNW: [-123.25, 47.97], sqW: [-122.98, 47.97], sqE: [-122.7, 47.97], foul: [-122.54, 47.93], kingN: [-122.2, 47.9],
-    hoodSW: [-123.25, 47.33], ssE: [-122.885, 47.345], ssN: [-122.8, 47.42], gig: [-122.6, 47.4], narrows: [-122.6, 47.23] };
-  const HOOD_EAST = [[-122.56, 47.83], [-122.66, 47.76], [-122.76, 47.68], [-122.8, 47.6]];
-  const VASHON = [[-122.485, 47.525], [-122.43, 47.525], [-122.395, 47.44], [-122.355, 47.405], [-122.355, 47.37], [-122.43, 47.329], [-122.535, 47.329], [-122.531, 47.41], [-122.515, 47.46]];
+  // The outlines are in data/areas.json. scripts/engrave.html cuts each drawing along the same line, so run it again after moving one.
+  // tide: the NOAA station that stands for the area. tag: where the name sits on the map. far: off the edge of the usual view.
   const AREAS = [
-    { id: 'vashon', tide: ['9446254', 'Burton, on Vashon', 47.4, -122.46], name: 'Vashon & Maury', short: 'Vashon', ring: VASHON, tag: [47.42, -122.09] },
-    { id: 'south-sound', tide: ['9446583', 'McMicken Island, in Case Inlet', 47.25, -122.86, 'The far ends of the inlets run later.'], name: 'South Sound', ring: [P.hoodSW, P.ssE, P.ssN, P.gig, P.narrows, [-122.6, 47.03], [-123.25, 47.03]], tag: [47.09, -122.93] },
-    { id: 'hood-canal', tide: ['9445293', 'Pleasant Harbor', 47.67, -122.91], name: 'Hood Canal', ring: [P.hoodNW, P.sqW, P.sqE, P.foul, ...HOOD_EAST, P.ssN, P.ssE, P.hoodSW], tag: [47.62, -123.06] },
-    { id: 'central', tide: ['9447130', 'Seattle', 47.6, -122.34, 'Dyes and Sinclair inlets run a little later.'], name: 'Seattle & Kitsap', label: 'Seattle', ring: [P.foul, P.kingN, [-122.2, 47.23], P.narrows, P.gig, P.ssN, ...HOOD_EAST.slice().reverse()], hole: VASHON, tag: [47.66, -122.25] },
-    { id: 'whidbey', tide: ['9444900', 'Port Townsend', 48.11, -122.76, 'Everett and the east side of Whidbey run later.'], name: 'Whidbey & Port Townsend', label: 'Whidbey', ring: [P.admW, P.admE, P.kingN, P.foul, P.sqE, P.sqW], tag: [48.17, -122.24] },
-    { id: 'san-juans', tide: ['9449880', 'Friday Harbor', 48.55, -123.01, 'Birch Bay and Bellingham can differ.'], name: 'San Juans & North', label: 'San Juans', ring: [P.nw, P.ne, P.admE, P.admW, P.sjW], tag: [48.86, -123.06] },
-    { id: 'coast', tide: ['9440747', 'Nahcotta, in Willapa Bay', 46.5, -124.02, 'Beaches on the Strait and the open coast are on different times.'], name: 'Coast & Strait', tag: [48.2, -123.3], note: 'The drawing shows Willapa Bay and Grays Harbor. Beaches along the Strait are on the map.' }   // everything else
+    { id: 'vashon', tide: ['9446254', 'Burton, on Vashon', 47.4, -122.46], name: 'Vashon & Tacoma', label: 'Vashon', tag: [47.4, -122.08] },
+    { id: 'central', tide: ['9447130', 'Seattle', 47.6, -122.34, 'Dyes and Sinclair inlets run a little later.'], name: 'Seattle & Kitsap', label: 'Seattle', tag: [47.66, -122.08] },
+    { id: 'south-sound', tide: ['9446583', 'McMicken Island, in Case Inlet', 47.25, -122.86, 'The far ends of the inlets run later.'], name: 'South Sound', tag: [47.09, -122.93] },
+    { id: 'hood-canal', tide: ['9445293', 'Pleasant Harbor', 47.67, -122.91], name: 'Hood Canal', tag: [47.7, -123.2] },
+    { id: 'whidbey', tide: ['9444900', 'Port Townsend', 48.11, -122.76, 'Everett and the east side of Whidbey run later.'], name: 'Whidbey & Port Townsend', short: 'Whidbey', tag: [48.17, -122.24] },
+    { id: 'san-juans', tide: ['9449880', 'Friday Harbor', 48.55, -123.01, 'Birch Bay and Bellingham can differ.'], name: 'San Juans & North', short: 'San Juans', tag: [48.86, -123.06] },
+    { id: 'strait', tide: ['9444090', 'Port Angeles', 48.12, -123.44, 'Neah Bay runs earlier, Sequim later.'], name: 'Strait of Juan de Fuca', short: 'Strait', tag: [48.17, -123.2], far: true, from: 'north' },
+    { id: 'coast', tide: ['9440747', 'Nahcotta, in Willapa Bay', 46.5, -124.02, 'Grays Harbor runs at a different time.'], name: 'Willapa Bay & Grays Harbor', short: 'Coast', tag: [46.66, -123.55], far: true }
   ];
   const START = 'vashon', IDLE = { weight: 1.2, opacity: 0.75, fillOpacity: 0 }, CHOSEN = { weight: 2.5, opacity: 1, fillOpacity: 0.3 };
   let scenes = {}, picked = null, moving = false;   // moving: gliding to another area
@@ -443,10 +442,13 @@
   const goes = (b) => b.kind === 'open' || b.kind === 'cond';
 
   async function showAreas(beaches) {
-    scenes = await getJSON('data/scenes.json').catch(() => ({}));   // without the drawings the map and lists still work
-    for (const a of AREAS) { a.beaches = []; if (a.frame) a.frame.remove(); if (a.sign) a.sign.remove(); }
+    const [drawn, rings] = await Promise.all([getJSON('data/scenes.json').catch(() => ({})), getJSON('data/areas.json')]);   // without the drawings the map and lists still work
+    scenes = drawn;
+    for (const a of AREAS) a.ring = rings[a.id];
+    for (const a of AREAS) { a.beaches = []; if (a.frame) { a.frame.remove(); a.sign.remove(); } }
     for (const b of beaches) {
-      b.area = AREAS.find((a) => !a.ring || within(a.ring, b.lon, b.lat));
+      b.area = AREAS.find((a) => within(a.ring, b.lon, b.lat)) ||   // a new beach outside every outline goes with the nearest one
+        AREAS.reduce((best, a) => { const d = Math.min(...a.ring.map(([x, y]) => Math.hypot((x - b.lon) * 0.67, y - b.lat))); return !best || d < best.d ? { a, d } : best; }, null).a;
       b.area.beaches.push(b);
     }
     $('areas').replaceChildren(...AREAS.map((a) => {
@@ -456,10 +458,7 @@
       btn.setAttribute('aria-label', a.name + ', ' + a.beaches.filter(goes).length + ' open');
       btn.addEventListener('click', () => pickArea(a));
       a.button = btn;
-      if (a.ring) {
-        const flip = (ring) => ring.map(([x, y]) => [y, x]);
-        a.frame = L.polygon(a.hole ? [flip(a.ring), flip(a.hole)] : flip(a.ring), Object.assign({ className: 'frame', color: INK, fillColor: GOLD }, IDLE)).on('click', () => pickArea(a)).addTo(groups.clams);
-      }
+      a.frame = L.polygon(a.ring.map(([x, y]) => [y, x]), Object.assign({ className: 'frame', color: INK, fillColor: GOLD }, IDLE)).on('click', () => pickArea(a)).addTo(groups.clams);
       a.sign = L.marker(a.tag, { icon: L.divIcon({ className: 'area-tag', html: '<span>' + esc(a.label || a.short || a.name) + '</span>', iconSize: [0, 0] }), keyboard: false, zIndexOffset: 5000 }).on('click', () => pickArea(a)).addTo(groups.clams);
       return btn;
     }));
@@ -470,8 +469,8 @@
   // The map holds still while you choose, so you keep your bearings. It only moves, slowly, when the area is out of view.
   const extent = (list) => L.latLngBounds(list.map((b) => [b.lat, b.lon]));
   function frameArea(first) {
-    if (!area.beaches.length || (!first && !moving && map.getBounds().contains(extent(area.beaches)))) return;
-    const to = area.ring ? extent(AREAS.filter((a) => a.ring).flatMap((a) => a.beaches)) : extent(area.beaches), o = { padding: [12, 12] };
+    if (!area.beaches.length || (!first && !moving && map.getBounds().contains(area.frame.getBounds()))) return;
+    const to = area.far ? area.frame.getBounds() : extent(AREAS.filter((a) => !a.far).flatMap((a) => a.beaches)), o = { padding: [12, 12] };
     if (first || matchMedia('(prefers-reduced-motion: reduce)').matches) map.fitBounds(to, { ...o, animate: false });
     else { moving = true; map.once('moveend', () => { moving = false; }); map.flyToBounds(to, { ...o, duration: 1.6, easeLinearity: 0.2 }); }
   }
@@ -481,11 +480,11 @@
     area = a;
     for (const x of AREAS) {
       x.button.setAttribute('aria-pressed', x === a);
-      if (x.frame) x.frame.setStyle(x === a ? CHOSEN : IDLE);
+      x.frame.setStyle(x === a ? CHOSEN : IDLE);
       const t = x.sign.getElement();
       if (t) t.classList.toggle('on', x === a);
     }
-    if (a.frame) a.frame.bringToFront();
+    a.frame.bringToFront();
     const row = $('areas');   // on a phone the areas are one swipeable line: keep the chosen one in sight
     row.scrollTo({ left: a.button.offsetLeft - row.offsetLeft - (row.clientWidth - a.button.offsetWidth) / 2, behavior: first ? 'auto' : 'smooth' });
     a.keys = new Set(a.beaches.map((x) => x.key));
@@ -539,13 +538,12 @@
     $('art').hidden = !p;
     $('art-none').hidden = !!p;
     $('art-key').hidden = !p;
-    $('art-note').hidden = !(p && a.note); $('art-note').textContent = a.note || '';
     if (!p) return;
     $('compass').innerHTML = compass(p);
     const img = $('art-img');
     img.width = p.width; img.height = p.height;
     img.src = 'images/scenes/' + a.id + '.webp';
-    img.alt = 'Drawing of ' + a.name + ' seen from the southeast';
+    img.alt = 'Drawing of ' + a.name + ' seen from the ' + (a.from || 'southeast');
     const world = 256 * 2 ** p.zoom, N = Math.sqrt(p.seen.length);
     for (const b of a.beaches) {
       if (b.kind === 'season') continue;
@@ -560,7 +558,7 @@
       $('pins').append(btn);
       a.spots.push({ b, btn, y, hidden: seen === '0' });
     }
-    const has = { open: 1, cond: 0, tox: 0, behind: 0 };   // only what this drawing shows
+    const has = { open: 0, cond: 0, tox: 0, behind: 0 };   // only what this drawing shows
     for (const s of a.spots) { has[s.b.kind] = 1; if (s.hidden) has.behind = 1; }
     for (const el of $('art-key').children) el.hidden = !has[el.dataset.kind];
   }
@@ -715,7 +713,7 @@
         fact('Dig Today', open.length ? 'Yes' : 'No digs', open.length && tide(now), open.length && where(now, open)) +
         (then ? fact('Next Dig' + (then.status === 'approved' ? '' : ', Tentative'), dayName(then.date), tide(then), where(then, then.beaches)) : fact('Next Dig', 'Not announced')) +
         alerts(toxin.map((b) => notice(b.name + ' closed: ' + (/domoic/i.test(b.note) ? 'high domoic acid' : 'toxins') + '.'))) +
-        checks([RAZOR_PAGE, 'WDFW razor digs', 'approved days and beaches'], [DOH_MAP, 'State safety map', 'toxin closures']);
+        checks('razors', [RAZOR_PAGE, 'WDFW razor digs', 'approved days and beaches'], [DOH_MAP, 'State safety map', 'toxin closures']);
       const note = $('razor-note');
       note.textContent = (stale ? 'This schedule may be out of date. Check WDFW before you go. ' : '') + cfg.hours +
         ($('razor-months').hidden ? ' Tentative dates need toxin approval about a week ahead.' : '') + (cfg.checked ? ' Schedule checked ' + fmtYMD(cfg.checked) + '. ' : ' ');
@@ -875,10 +873,23 @@
     }
   });
 
-  $('clam-check').innerHTML = checks([DOH_MAP, 'State safety map', 'toxin and pollution closures'], ['https://wdfw.wa.gov/places-to-go/shellfish-beaches', 'WDFW beach seasons', 'when each beach is open'],
+  $('clam-check').innerHTML = checks('clams', [DOH_MAP, 'State safety map', 'toxin and pollution closures'], ['https://wdfw.wa.gov/places-to-go/shellfish-beaches', 'WDFW beach seasons', 'when each beach is open'],
     ['tel:18005625632', '1-800-562-5632', 'recorded toxin closures']);
   loadCrab();
   loadBeaches();
   loadTides();
   loadRazors();
+
+  // Once this view has settled, quietly fetch what the other tabs need, so switching is immediate
+  const later = () => setTimeout(() => {
+    if (navigator.connection && navigator.connection.saveData) return;
+    for (const page of ['guide.html', 'seafloor.html']) fetch(page).catch(() => {});
+    if (document.fonts) document.fonts.load('italic 1em "Courier Prime"').catch(() => {});
+    for (const [name, b] of Object.entries(bounds)) {
+      if (name === view || !b) continue;
+      const z = Math.round(map.getBoundsZoom(b, false, L.point(24, 24)));
+      print.warm(b, name === 'clams' ? z - 1 : z, name === 'clams' ? ['land'] : ['depth', 'land'], map.getSize());   // the clam map is shorter, so it sits a step further out
+    }
+  }, 1500);
+  if (document.readyState === 'complete') later(); else addEventListener('load', later);
 })();

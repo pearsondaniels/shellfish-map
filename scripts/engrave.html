@@ -5,16 +5,19 @@
 <script src="../vendor/d3-contour.min.js"></script>
 <script>
 const INK = '#2E4A2E', CREAM = '#FFFFFF', SCENES = {
-  // island: keep only the land joined to this point. Otherwise the picture is a cut block of everything in the box.
-  'vashon': { z: 13, box: [-122.56, 47.32, -122.37, 47.515], island: [-122.46, 47.43], fit: 1.25, rise: .3 },
-  'south-sound': { z: 12, box: [-122.99, 47.075, -122.6, 47.39], fit: 1.12, rise: .3 },
-  'hood-canal': { z: 11, box: [-123.2, 47.31, -122.55, 47.97], fit: 1.12, rise: .07, depth: .72, tree: .62, shore: ['hood-canal', 'port-townsend', 'seattle', 'south-sound'] },
-  'central': { z: 11, box: [-122.8, 47.24, -122.26, 47.94], fit: 1.12, rise: .17, depth: .56, tree: .8, shore: ['hood-canal', 'south-sound', 'seattle', 'tacoma', 'edmonds-everett'] },
-  'whidbey': { z: 11, box: [-123.0, 47.87, -122.24, 48.42], fit: 1.12, rise: .24, shore: ['port-townsend', 'skagit', 'edmonds-everett', 'hood-canal'] },
-  'san-juans': { z: 11, box: [-123.27, 48.35, -122.4, 49.03], fit: 1.12, rise: .2, shore: ['skagit', 'san-juans', 'bellingham'] },
-  'coast': { z: 11, box: [-124.22, 46.33, -123.7, 47.1], fit: 1.12, rise: .24 }   // the two harbors, where the open beaches are
+  // Each picture is a block cut along the area's outline in data/areas.json, the same line the map draws. shore: seafloors whose coast to trust.
+  // least: drop pieces of land smaller than this many cells, where the data has false slivers offshore.
+  // ang: the compass way across the page (-62 looks from the southeast, 180 from the north).
+  'vashon': { z: 12, rise: .3, depth: .56, shore: ['tacoma', 'seattle', 'south-sound'] },
+  'central': { z: 12, rise: .3, depth: .56, shore: ['hood-canal', 'south-sound', 'tacoma', 'seattle', 'edmonds-everett'] },
+  'south-sound': { z: 12, rise: .3, shore: ['south-sound'] },
+  'hood-canal': { z: 11, rise: .07, depth: .72, tree: .62, shore: ['hood-canal', 'port-townsend', 'seattle', 'south-sound'] },
+  'whidbey': { z: 11, rise: .24, shore: ['port-townsend', 'skagit', 'edmonds-everett', 'hood-canal'] },
+  'san-juans': { z: 11, rise: .2, shore: ['skagit', 'san-juans', 'bellingham'] },
+  'strait': { z: 11, rise: .26, depth: .8, tree: .7, ang: 180, least: 1500, shore: ['port-angeles'] },
+  'coast': { z: 11, rise: .24 }
 };
-const SCENE = SCENES[new URLSearchParams(location.search).get('scene') || 'vashon'], Z = SCENE.z, BOX = SCENE.box;
+const SCENE = SCENES[new URLSearchParams(location.search).get('scene') || 'vashon'], Z = SCENE.z; let BOX, RING;
 const px = (lon) => (lon + 180) / 360 * 256 * 2 ** Z;
 const py = (lat) => { const s = Math.sin(lat * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * 2 ** Z; };
 let seed = 9; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -24,6 +27,9 @@ const n1 = (x, y) => { const a = Math.floor(x), b = Math.floor(y), u = ease(x - 
 const noise = (x, y) => (n1(x, y) * 4 + n1(x * 2, y * 2) * 2 + n1(x * 4, y * 4)) / 7;
 const load = (src) => new Promise((ok, bad) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = bad; i.src = src; });
 (async () => {
+  RING = (await fetch('../data/areas.json').then((r) => r.json()))[new URLSearchParams(location.search).get('scene') || 'vashon'];
+  const lons = RING.map((p) => p[0]), lats = RING.map((p) => p[1]), EDGE = .012;   // a margin, so the cut never runs along the edge of the data
+  BOX = [Math.min(...lons) - EDGE, Math.min(...lats) - EDGE, Math.max(...lons) + EDGE, Math.max(...lats) + EDGE];
   const x0 = Math.floor(px(BOX[0])), y0 = Math.floor(py(BOX[3])), W = Math.round(px(BOX[2]) - x0), H = Math.round(py(BOX[1]) - y0);
   const t = Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d'), jobs = [];
   for (let x = Math.floor(x0 / 256); x <= (x0 + W) / 256; x++) for (let y = Math.floor(y0 / 256); y <= (y0 + H) / 256; y++)
@@ -50,24 +56,29 @@ const load = (src) => new Promise((ok, bad) => { const i = new Image(); i.crossO
   if (SCENE.island) {   // flood fill the land from a point on the island
     const q = [Math.round(py(SCENE.island[1]) - y0) * W + Math.round(px(SCENE.island[0]) - x0)]; land[q[0]] = 1;
     while (q.length) { const i = q.pop(); for (const j of [i - 1, i + 1, i - W, i + W]) if (j >= 0 && j < W * H && Math.abs(j % W - i % W) < 2 && !land[j] && dem[j] > .8) { land[j] = 1; q.push(j); } }
-  } else for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {   // a block with a soft, uneven outline
-    const a = Math.abs(x / W * 2 - 1), b = Math.abs(y / H * 2 - 1), i = y * W + x;
-    inside[i] = (a ** 3.4 + b ** 3.4) ** (1 / 3.4) < .86 + .13 * noise(x / 60 + 5, y / 60) ? 1 : 0;
+  } else for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {   // a block cut along the outline
+    const i = y * W + x, X = x + .5 + x0, Y = y + .5 + y0;
+    let on = false;
+    for (let a = 0, b = RING.length - 1; a < RING.length; b = a++) { const ax = px(RING[a][0]), ay = py(RING[a][1]), bx = px(RING[b][0]), by = py(RING[b][1]); if ((ay > Y) !== (by > Y) && X < (bx - ax) * (Y - ay) / (by - ay) + ax) on = !on; }
+    inside[i] = on ? 1 : 0;
     land[i] = inside[i] && dem[i] > .8 ? 1 : 0;
   }
   if (!SCENE.island) {   // the data has thin false ridges and specks in the water: shrink then regrow the land, and drop tiny pieces
     const spread = (src, r, keep) => { const out = src.slice(); for (let y = r; y < H - r; y++) for (let x = r; x < W - r; x++) { let hit = false; for (let j = -r; j <= r && !hit; j++) for (let i = -r; i <= r; i++) if (src[(y + j) * W + x + i] === keep) { hit = true; break; } if (hit) out[y * W + x] = keep; } return out; };
     const open = spread(spread(land, Z > 11 ? 3 : 1, 0), Z > 11 ? 3 : 1, 1), done = new Uint8Array(W * H);
     for (let i = 0; i < W * H; i++) land[i] = land[i] && (open[i] || sure[i]);
-    for (let i = 0; i < W * H; i++) if (land[i] && !done[i]) { const piece = [i]; done[i] = 1; for (let k = 0; k < piece.length; k++) for (const j of [piece[k] - 1, piece[k] + 1, piece[k] - W, piece[k] + W]) if (j >= 0 && j < W * H && land[j] && !done[j]) { done[j] = 1; piece.push(j); } const xs = piece.map((j) => j % W), ys = piece.map((j) => Math.floor(j / W)), far = Math.hypot(xs.reduce((a, b) => Math.max(a, b)) - xs.reduce((a, b) => Math.min(a, b)), ys.reduce((a, b) => Math.max(a, b)) - ys.reduce((a, b) => Math.min(a, b))); if (piece.length < 260 * SCALE || piece.length < far * 9) for (const j of piece) land[j] = 0; }
+    for (let i = 0; i < W * H; i++) if (land[i] && !done[i]) { const piece = [i]; done[i] = 1; for (let k = 0; k < piece.length; k++) for (const j of [piece[k] - 1, piece[k] + 1, piece[k] - W, piece[k] + W]) if (j >= 0 && j < W * H && land[j] && !done[j]) { done[j] = 1; piece.push(j); } const xs = piece.map((j) => j % W), ys = piece.map((j) => Math.floor(j / W)), far = Math.hypot(xs.reduce((a, b) => Math.max(a, b)) - xs.reduce((a, b) => Math.min(a, b)), ys.reduce((a, b) => Math.max(a, b)) - ys.reduce((a, b) => Math.min(a, b))); if (piece.length < (SCENE.least || 260 * SCALE) || piece.length < far * 9) for (const j of piece) land[j] = 0; }
   }
   const height = (x, y) => { x = Math.round(x); y = Math.round(y); return x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || !land[y * W + x] ? -1 : low(dem[y * W + x]); };
   const low = (h) => (h < 250 ? h : 250 + 9 * Math.sqrt(h - 250));   // mountains are kept low so they don't hide the water
 
   // Looking from one long side, so the island lies across the page
-  const ang = +(new URLSearchParams(location.search).get('ang') || -62) * Math.PI / 180, ux = Math.cos(ang), uy = Math.sin(ang), vx = -uy, vy = ux;
-  const span = Math.hypot(W, H), CW = 1200, CH = SCENE.island ? 640 : 1100, S = CW / span * SCENE.fit, DEPTH = SCENE.depth || .5, SHEAR = .32, EX = SCENE.rise * S, STEP = 5, TREE = SCENE.tree || 1;
-  const toScreen = (c, r, h) => [CW * .5 + c * S + r * S * SHEAR, CH * .54 + r * S * DEPTH - h * EX];
+  const ang = +(new URLSearchParams(location.search).get('ang') || SCENE.ang || -62) * Math.PI / 180, ux = Math.cos(ang), uy = Math.sin(ang), vx = -uy, vy = ux;
+  const span = Math.hypot(W, H), CW = 1200, DEPTH = SCENE.depth || .5, SHEAR = .32, STEP = 5 * Math.min(1, span / 1700), TREE = SCENE.tree || 1;
+  // Fill the page with the outline, leaving room above for hills and trees
+  const flatAt = RING.map(([a, b]) => { const p = px(a) - x0 - W / 2, q = py(b) - y0 - H / 2, c = p * ux + q * uy, r = p * vx + q * vy; return [c + r * SHEAR, r * DEPTH]; }), least = (k) => Math.min(...flatAt.map((p) => p[k])), most = (k) => Math.max(...flatAt.map((p) => p[k]));
+  const S = (CW - 24) / (most(0) - least(0)), ROOM = 170, CH = Math.ceil((most(1) - least(1)) * S + ROOM + 40), EX = SCENE.rise * S, OX = 12 - least(0) * S, OY = ROOM - least(1) * S;
+  const toScreen = (c, r, h) => [OX + c * S + r * S * SHEAR, OY + r * S * DEPTH - h * EX];
   const gridOf = (c, r) => [W / 2 + c * ux + r * vx, H / 2 + c * uy + r * vy];
   const cv = document.getElementById('art'); cv.width = CW * 2; cv.height = CH * 2;
   const g = cv.getContext('2d'); g.scale(2, 2); g.fillStyle = CREAM; g.fillRect(0, 0, CW, CH);

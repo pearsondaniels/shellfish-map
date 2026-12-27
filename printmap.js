@@ -106,6 +106,13 @@
       return L.GridLayer.prototype.onAdd.call(this, map);
     },
 
+    /** Fetch the pictures a view will need before it is opened: a screen of size (pixels) around the middle of bounds. */
+    warm(bounds, z, kinds, size) {
+      const n = SIZE, mid = L.CRS.EPSG3857.latLngToPoint(bounds.getCenter(), z), half = size.multiplyBy(0.71), a = mid.subtract(half), b = mid.add(half);   // zoomed half a step out, a screen covers 1.41 of itself
+      for (let x = Math.floor(a.x / n); x <= Math.floor(b.x / n); x++) for (let y = Math.floor(a.y / n); y <= Math.floor(b.y / n); y++)
+        if (isBaked({ z, x, y })) for (const k of kinds) picture(k, { z, x, y }).catch(() => {});
+    },
+
     createTile(coords, done) {
       const c = document.createElement('canvas'), dpr = Math.min((window.devicePixelRatio || 1) * 1.4, 2);   // spare pixels for in-between zooms
       c.width = c.height = Math.round(SIZE * dpr);
@@ -132,10 +139,17 @@
     const [a, b, c, d] = range(z);
     return x >= a && x <= c && y >= b && y <= d;
   }
+  const kept = new Map();   // so going back to a tab needs no second look at the network
   function picture(kind, { z, x, y }) {
+    const src = 'images/map/' + kind + '/' + z + '-' + x + '-' + y + '.webp';
+    if (kept.has(src)) return kept.get(src);
     const im = new Image();
-    im.src = 'images/map/' + kind + '/' + z + '-' + x + '-' + y + '.webp';
-    return im.decode().then(() => im);
+    im.src = src;
+    const p = im.decode().then(() => im);
+    p.catch(() => kept.delete(src));
+    kept.set(src, p);
+    if (kept.size > 48) kept.delete(kept.keys().next().value);
+    return p;
   }
   const pictures = ([depth, land]) => ({ depth: (g) => g.drawImage(depth, 0, 0, SIZE, SIZE), land: (g) => g.drawImage(land, 0, 0, SIZE, SIZE) });
   // One tile's contours at a time, with a pause between, so a finger on the map is never kept waiting for a whole screen of them

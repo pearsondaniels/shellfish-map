@@ -513,6 +513,7 @@
       }
       window.addEventListener('hashchange', show);
       show();
+      addEventListener('load', () => setTimeout(() => fetch('./').catch(() => {}), 1000));   // so Map opens at once
       // Photo credits, filled from images/credits.json.
       fetch('images/credits.json').then((r) => r.json()).then((c) => {
         const ul = document.getElementById('credit-list');
