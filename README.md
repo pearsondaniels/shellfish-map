@@ -2,15 +2,16 @@
 
 Static page (no build step): crab areas 8-2 to 13, DOH/WDFW beach status, Seattle low tides.
 
-Live: https://d26gyjqmwg1d6d.cloudfront.net/ (views: `#crab`, `#clams` (clams & oysters), `#razors`; `#tides` opens the clam view at the tide strip)
+Live: https://pearsondaniels.github.io/shellfish-map/ (views: `#crab`, `#clams` (clams & oysters), `#razors`; `#tides` opens the clam view at the tide strip)
 
 ## Files
 - `index.html`, `styles.css`, `app.js`: the page. Leaflet 1.9.4 from cdnjs; OSM tiles.
 - `data/crab-seasons.json`: **update each June** (and whenever WDFW changes dates). Inclusive dates, Pacific time.
-- `data/razor-digs.json`: **update whenever WDFW announces digs** (about a week before each series). Copy dates, low tides and beaches from https://wdfw.wa.gov/fishing/shellfishing-regulations/razor-clams; mark each `approved` or `tentative`.
+- `data/razor-digs.json`: dates refresh daily from WDFW (`scripts/update_digs.py`, run by `.github/workflows/publish.yml`). If the page can't be read with confidence, the run fails, GitHub emails, and the old data stays. **Beach closures and notes are still by hand.** Test: `python3 scripts/test_update_digs.py`.
 - `data/razor-beaches.geojson`: the five razor beaches as shoreline lines, built once from OpenStreetMap coastline (ODbL, credited in the map attribution).
 - `data/crab-areas.geojson`: WDFW marine area polygons, fetched once (see below). Ocean areas 1–4 are clipped at 124.9°W so they hug the coast; redo the clip if you re-fetch.
-- `deploy.sh`: creates the S3 bucket, OAC and CloudFront distribution on first run (ids saved in `.deploy.env`); later runs upload and invalidate.
+- Publishing: every push to `master` publishes to GitHub Pages.
+- `deploy.sh`: the earlier AWS hosting; creates the S3 bucket, OAC and CloudFront distribution on first run (ids saved in `.deploy.env`); later runs upload and invalidate.
 
 ## Live sources (browser fetch, CORS `*`, no keys)
 - Beaches: WA DOH/WDFW ArcGIS `Recreational_Shellfish_Beaches/FeatureServer/0`. Rows repeat per beach, sometimes with different statuses; the most restrictive wins (`Closed` > seasonal/unclassified > conditionally open > open).

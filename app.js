@@ -519,7 +519,15 @@
         ? upcoming.map((d) => '<li class="dig' + (d.status === 'tentative' ? ' tent' : '') + '"><span class="when"><b>' + esc(dayName(d.date)) + '</b>' +
             esc(digLabel(d)) + '</span><span class="where">' + esc(names(d.beaches)) + (d.status === 'tentative' ? '<small>tentative</small>' : '') + '</span></li>').join('')
         : '<li class="small muted">No digs listed. Check WDFW for new dates.</li>';
-      $('razor-note').textContent = cfg.hours + ' Schedule from WDFW, ' + fmtYMD(cfg.announced) + '. Tentative dates need toxin approval about a week ahead.';
+      // The schedule refreshes daily. If that has stopped, say so rather than pass old dates off as current.
+      const stale = !cfg.checked || Date.parse(today) - Date.parse(cfg.checked) > 3 * 864e5;
+      const note = $('razor-note');
+      note.textContent = (stale ? 'This schedule may be out of date. Check WDFW before you go. ' : '') + cfg.hours +
+        ' Schedule from WDFW, ' + fmtYMD(cfg.announced) + (cfg.checked ? ', last checked ' + fmtYMD(cfg.checked) : '') +
+        '. Tentative dates need toxin approval about a week ahead. ';
+      const link = document.createElement('a');
+      link.href = RAZOR_PAGE; link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'See WDFW’s schedule';
+      note.append(link);
     } catch (e) {
       showError(errBox, 'Razor clam digs didn\'t load (' + e.message + ').', loadRazors);
     }

@@ -1,0 +1,41 @@
+name: Publish
+on:
+  push:
+    branches: [master]
+  schedule:
+    - cron: '17 16 * * *' # daily, about 8-9 am Pacific
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: publish
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+      - run: python3 scripts/test_update_digs.py
+      # If WDFW's page can't be read with confidence this fails: the live site stays as it was and GitHub emails.
+      - name: Refresh razor clam digs
+        if: github.event_name != 'push'
+        run: |
+          python3 scripts/update_digs.py
+          git diff --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qam 'Refresh razor clam digs from WDFW'
+          git push -q
+      - name: Collect site files
+        run: mkdir _site && cp -r index.html guide.html app.js styles.css icon.svg data images _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+      - id: deploy
+        uses: actions/deploy-pages@v4
