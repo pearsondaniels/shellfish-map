@@ -3,83 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0E2238">
+  <meta name="theme-color" content="#F5F0E6">
   <title>Field Guide · Puget Sound Shellfish</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css">
-  <style>
-    .prose p { margin: 0 0 10px; }
-    .prose p:last-child { margin-bottom: 0; }
-    .prose ul, .prose ol { margin: 4px 0 12px; padding-left: 18px; }
-    .prose li { margin: 5px 0; }
-    .prose h3 { margin-top: 18px; margin-bottom: 6px; }
-    .prose h3:first-of-type { margin-top: 4px; }
-    .lede { font-size: 16px; }
-    .aside { font-size: 13px; color: var(--muted); }
-    .jump { font-size: 13px; line-height: 2; color: var(--muted); }
-    .jump a { white-space: nowrap; font-weight: 600; color: var(--text); text-decoration: none; padding: 6px 0; }
-    .jump .sep { margin: 0 8px; opacity: .5; }
-    table.t { width: 100%; border-collapse: collapse; font-size: 14px; margin: 4px 0 12px; }
-    table.t th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 0 8px 6px 0; }
-    table.t td { text-align: left; vertical-align: top; padding: 8px 8px 8px 0; border-top: 1px solid var(--line); }
-    table.t td:last-child, table.t th:last-child { padding-right: 0; }
-    table.t td.n { white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .steps { counter-reset: s; list-style: none; padding-left: 0 !important; }
-    .steps > li { counter-increment: s; position: relative; padding-left: 28px; margin: 10px 0; }
-    .steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; font-weight: 800; color: var(--muted); }
-    .check { list-style: none; padding-left: 0 !important; }
-    .check li { padding-left: 22px; position: relative; }
-    .check li::before { content: ""; position: absolute; left: 0; top: 5px; width: 11px; height: 11px; border: 1.5px solid var(--muted); border-radius: 3px; }
-    figure.dia { margin: 8px 0 14px; }
-    figure.dia svg { width: 100%; height: auto; display: block; }
-    figure.dia figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
-    .dia .ink { stroke: var(--text); fill: none; stroke-width: 2; }
-    .dia .soft { fill: color-mix(in srgb, var(--text) 8%, transparent); }
-    .dia .acc { stroke: #F28A3C; stroke-width: 2.5; fill: none; }
-    .dia .accf { fill: #F28A3C; }
-    .dia .teal { fill: #4FD1B8; }
-    .dia text { fill: var(--text); font: 600 11px system-ui, sans-serif; }
-    .dia text.m { fill: var(--muted); font-weight: 500; }
-    .dia .sand { fill: color-mix(in srgb, #c9a96e 30%, transparent); }
-    .dia .water { fill: color-mix(in srgb, #4fa3d1 25%, transparent); }
-    /* species cards */
-    .species { padding: 0; overflow: hidden; }
-    .species img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #0b1a22; }
-    .species .body { padding: 14px 16px 16px; }
-    .species .nm { font-size: 17px; font-weight: 700; margin: 0; }
-    .species .sci { font-size: 12px; color: var(--muted); font-style: italic; margin: 0 0 8px; }
-    .species .facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 13px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
-    .species .facts dt { color: var(--muted); }
-    .species .facts dd { margin: 0; }
-    .credit { font-size: 10px; color: var(--muted); padding: 4px 16px 0; }
-    .credit a { color: inherit; }
-    .group-title { color: var(--ink-on-ground); opacity: .85; font-size: 11px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; margin: 22px 4px 10px; }
-  </style>
+  <link rel="stylesheet" href="specimen.css">
 </head>
 <body>
-  <header class="top">
-    <p class="eyebrow">Puget Sound Shellfish · Field guide</p>
-    <h1>The Basics</h1>
-    <nav class="tabs" aria-label="Guide sections">
-      <a href="./">‹ Map</a>
+  <header class="nav">
+    <h1><a href="./">Puget Sound Shellfish</a></h1>
+    <nav aria-label="Guide sections">
+      <a href="./">Map</a>
       <a href="#rules" data-tab="rules">Rules &amp; Safety</a>
       <a href="#howto" data-tab="howto">How-To</a>
       <a href="#identify" data-tab="identify">Identify</a>
     </nav>
   </header>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><pattern id="cut" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 2h4" stroke="#2E4A2E" stroke-width=".6"/></pattern></svg>
 
-  <main class="prose">
+  <main class="guide">
 
     <!-- ===================== RULES & SAFETY ===================== -->
     <div data-view="rules">
-      <section class="card">
+      <section>
         <p class="lede">Four things keep you legal and safe: a license, checking that the season and the beach are both open, knowing what you can keep, and the catch record card for Puget Sound crab.</p>
         <p class="jump"><a href="#license">License</a><span class="sep">·</span><a href="#open">Is it open?</a><span class="sep">·</span><a href="#limits">Limits</a><span class="sep">·</span><a href="#crc">Catch card</a><span class="sep">·</span><a href="#gear-rules">Gear rules</a><span class="sep">·</span><a href="#beach-rules">Beach rules</a><span class="sep">·</span><a href="#safety">Safety</a></p>
         <p class="aside">License prices and limits were checked against WDFW in December 2026; gear rules and catch-card details are a summary of WDFW's rules, so confirm them on the official links at the bottom. Emergency rules override everything.</p>
       </section>
 
-      <section class="card" id="license">
+      <section id="license">
         <h2>License</h2>
         <p>Anyone 16 or older needs one. Buy online through WDFW or the Fish Washington app, or at a sporting goods store, and carry it on your phone or on paper.</p>
         <table class="t">
@@ -94,7 +46,7 @@
         <p class="aside">Kids 15 and under need no license, but anyone keeping Puget Sound Dungeness needs the endorsement and card, which are free for kids. For crab, "Puget Sound" means marine areas 5 through 13 and Neah Bay east of the Tatoosh–Bonilla line.</p>
       </section>
 
-      <section class="card" id="open">
+      <section id="open">
         <h2>Is it open?</h2>
         <p>Two separate agencies both have to say yes, every trip:</p>
         <ul>
@@ -103,15 +55,15 @@
         </ul>
         <h3>Reading the map</h3>
         <ul>
-          <li><b>Crab tab:</b> filled orange is open, a dashed outline is closed.</li>
-          <li><b>Clams &amp; Oysters tab:</b> teal dot is open, a hollow teal ring is conditionally open (it can close after heavy rain; check DOH), red is a health closure, gray means the WDFW season is closed or DOH doesn't monitor the beach.</li>
-          <li><b>Razors tab:</b> solid teal is digging today, dashed is a dig coming up, red is a toxin closure.</li>
+          <li><b>Crab:</b> blue water is open, coral with slanted hatching is closed. Darker blue means deeper water.</li>
+          <li><b>Clams &amp; Oysters:</b> a gold dot is open, a half-filled circle is conditionally open (it can close after heavy rain; check DOH), a coral circle with a cross is a health closure, and a small empty ring means the WDFW season is closed or DOH doesn't monitor the beach.</li>
+          <li><b>Razor Clams:</b> a gold bar with a solid center line is digging today, a dashed line is an approved dig coming up, dots on an empty bar are a tentative one, a coral bar with crossbars is a toxin closure, and an empty bar is closed.</li>
         </ul>
-        <p>A beach can be open but closed for certain species, often butter and varnish clams. Tap the dot to see which. Oysters share the clam season at nearly every beach; where they don't, the popup says so.</p>
+        <p>A beach can be open but closed for certain species, often butter and varnish clams. Tap the mark to see which. Oysters share the clam season at nearly every beach; where they don't, the popup says so.</p>
         <p>Check on the day you go. Biotoxin closures come up fast, and DOH warns that closure signs on beaches sometimes go missing. <a href="https://fortress.wa.gov/doh/biotoxin/biotoxin.html" target="_blank" rel="noopener">DOH shellfish safety map</a> · hotline <a href="tel:18005625632">1-800-562-5632</a>.</p>
       </section>
 
-      <section class="card" id="limits">
+      <section id="limits">
         <h2>Limits</h2>
         <h3>Crab</h3>
         <table class="t">
@@ -135,7 +87,7 @@
         <p class="aside">Size is measured across the longest part of the shell. Only clams, mussels and oysters may be taken; snails, sea stars and shore crabs stay on the beach.</p>
       </section>
 
-      <section class="card" id="crc">
+      <section id="crc">
         <h2>Catch record card</h2>
         <p>This is the rule new crabbers miss, and it applies only to Puget Sound Dungeness. As soon as you decide to keep a crab, and before your gear goes back in, record it. On the paper card, in ink, write the marine area and the month and day, then a check for each crab. The app's electronic card works too. Red rock crab don't go on the card.</p>
         <ul>
@@ -145,7 +97,7 @@
         </ul>
       </section>
 
-      <section class="card" id="gear-rules">
+      <section id="gear-rules">
         <h2>Crab gear rules</h2>
         <ul>
           <li>Two pieces of gear per person in Puget Sound and on the coast (three on the Columbia River). Each pot or ring net counts as one.</li>
@@ -158,7 +110,7 @@
         </ul>
       </section>
 
-      <section class="card" id="beach-rules">
+      <section id="beach-rules">
         <h2>Beach rules</h2>
         <ul>
           <li><b>Your own container.</b> Each person's limit goes in a separate bag or container, though bags can share one bucket. Kids keeping a limit need their own.</li>
@@ -170,7 +122,7 @@
         </ul>
       </section>
 
-      <section class="card" id="safety">
+      <section id="safety">
         <h2>Safety</h2>
         <ul>
           <li><b>Paralytic Shellfish Poison (PSP)</b> comes from algae and builds up in clams, mussels and oysters, and in crab guts. Cooking and freezing don't destroy it, and toxic shellfish look and taste normal. Only lab tests find it, which is why the DOH map exists. Red water is rarely a sign, and clear water doesn't mean safe.</li>
@@ -185,17 +137,17 @@
 
     <!-- ===================== HOW-TO ===================== -->
     <div data-view="howto" hidden>
-      <section class="card">
+      <section>
         <p class="lede">Step by step, for a first trip. Crab is bait and wait. Clams and oysters are a low-tide job. Razor clams are a fast dig on announced days.</p>
         <p class="jump"><a href="#ring-net">Ring net</a><span class="sep">·</span><a href="#pots">Pots</a><span class="sep">·</span><a href="#measure">Measure &amp; sex</a><span class="sep">·</span><a href="#clam-dig">Dig clams</a><span class="sep">·</span><a href="#oysters">Oysters</a><span class="sep">·</span><a href="#razor-dig">Razor clams</a><span class="sep">·</span><a href="#cooking">Clean &amp; cook</a><span class="sep">·</span><a href="#checklist">Checklists</a></p>
         <p class="aside">Technique here is common practice, not WDFW rules. Rules are on the Rules &amp; Safety tab.</p>
       </section>
 
-      <section class="card" id="ring-net">
+      <section id="ring-net">
         <h2>Crabbing with a ring net</h2>
         <p>A ring net is a flat ring with netting that lies on the bottom. Crab walk on to eat the bait, and you trap them by pulling up fast. It works from a pier, dock, kayak or boat.</p>
         <ol class="steps">
-          <li><b>Pick a spot</b> in an open area (Crab tab), over sand or mud, roughly 20 to 80 feet deep from a boat or as deep as a pier reaches. Slack tide around high or low is easiest.</li>
+          <li><b>Pick a spot</b> in an open area (Crab map), over sand or mud, roughly 20 to 80 feet deep from a boat or as deep as a pier reaches. Slack tide around high or low is easiest.</li>
           <li><b>Bait it.</b> Fish carcasses, clams, squid, or chicken or turkey in a bait cage or mesh bag tied to the center, so crab have to climb on to feed.</li>
           <li><b>Lower it until the line goes slack</b>, then let out a little extra for the tide. Tie off or keep hold. If you leave it, it needs a buoy.</li>
           <li><b>Wait 15 to 30 minutes.</b> Crab walk off ring nets once the bait is picked over, so short soaks work better than long ones.</li>
@@ -204,7 +156,7 @@
         </ol>
       </section>
 
-      <section class="card" id="pots">
+      <section id="pots">
         <h2>Crabbing with pots</h2>
         <p>Pots are cages with one-way doors that hold crab, so they can soak longer. They're usually set from a boat or kayak.</p>
         <ol class="steps">
@@ -216,7 +168,7 @@
         </ol>
       </section>
 
-      <section class="card" id="measure">
+      <section id="measure">
         <h2>Measure, sex and check the shell</h2>
         <figure class="dia">
           <svg viewBox="0 0 340 170" role="img" aria-label="Measure a crab straight across the back, just inside the two side points">
@@ -255,11 +207,11 @@
         </ul>
       </section>
 
-      <section class="card" id="clam-dig">
+      <section id="clam-dig">
         <h2>Digging hardshell clams</h2>
-        <p>Teal dots on the Clams &amp; Oysters tab are the beaches. Bring a short shovel or garden fork, a bucket, and something to measure 1½ and 2½ inches.</p>
+        <p>Open beaches are the gold dots on the Clams &amp; Oysters map. Bring a short shovel or garden fork, a bucket, and something to measure 1½ and 2½ inches.</p>
         <ol class="steps">
-          <li><b>Pick a minus tide</b> (the teal numbers in the tide strip) and arrive an hour before low. Winter minus tides are at night, so bring a headlamp; spring and summer ones are in daylight.</li>
+          <li><b>Pick a minus tide</b> (gold on the tide chart under Clams &amp; Oysters, which changes with the area you choose) and arrive an hour before low. Winter minus tides are at night, so bring a headlamp; spring and summer ones are in daylight.</li>
           <li><b>Head for the low part of the beach</b> as the water drops, especially gravel mixed with sand and mud. Clams live in the band that's only uncovered at low tide.</li>
           <li><b>Look for shows:</b> small holes, or squirts of water when you step nearby. A cluster of holes is a good sign.</li>
           <li><b>Dig beside the hole, not on top of it,</b> so you don't crack the shell. Turn the gravel over and sift through it by hand.</li>
@@ -272,13 +224,13 @@
             <rect class="sand" x="0" y="18" width="340" height="192"/>
             <line class="ink" x1="0" y1="18" x2="340" y2="18"/>
             <g font-size="11">
-              <circle class="teal" cx="30" cy="26" r="6"/><text x="42" y="30">Cockle · at the surface to 2"</text>
-              <circle class="teal" cx="30" cy="52" r="6"/><text x="42" y="56">Manila · 2–4"</text>
-              <circle class="teal" cx="30" cy="76" r="6"/><text x="42" y="80">Native littleneck · 2–6"</text>
-              <circle class="teal" cx="30" cy="100" r="6"/><text x="42" y="104">Varnish · 4–8"</text>
-              <circle class="teal" cx="30" cy="128" r="7"/><text x="42" y="132">Butter · 8–14"</text>
-              <circle class="teal" cx="30" cy="160" r="8"/><text x="42" y="164">Horse clam · 1–2 ft</text>
-              <circle class="teal" cx="30" cy="192" r="9"/><text x="42" y="196">Geoduck · 2–3 ft</text>
+              <circle class="dot" cx="30" cy="26" r="6"/><text x="42" y="30">Cockle · at the surface to 2"</text>
+              <circle class="dot" cx="30" cy="52" r="6"/><text x="42" y="56">Manila · 2–4"</text>
+              <circle class="dot" cx="30" cy="76" r="6"/><text x="42" y="80">Native littleneck · 2–6"</text>
+              <circle class="dot" cx="30" cy="100" r="6"/><text x="42" y="104">Varnish · 4–8"</text>
+              <circle class="dot" cx="30" cy="128" r="7"/><text x="42" y="132">Butter · 8–14"</text>
+              <circle class="dot" cx="30" cy="160" r="8"/><text x="42" y="164">Horse clam · 1–2 ft</text>
+              <circle class="dot" cx="30" cy="192" r="9"/><text x="42" y="196">Geoduck · 2–3 ft</text>
             </g>
             <text class="m" x="332" y="13" text-anchor="end">beach surface</text>
           </svg>
@@ -287,7 +239,7 @@
         <p class="aside">Geoducks and horse clams can't rebury themselves, so the limit is the first ones you dig, whatever their size. Geoducks take a 2 to 3 foot hole and a lot of work; skip them on a first trip.</p>
       </section>
 
-      <section class="card" id="oysters">
+      <section id="oysters">
         <h2>Gathering and shucking oysters</h2>
         <p>Oysters lie on top of the beach, usually on gravel and rock in the middle to lower part of the tide range. There's no digging, but there is a knife. Bring an oyster knife, a heavy glove or folded towel, and a jar or tub with a lid for the meat.</p>
         <ol class="steps">
@@ -301,9 +253,9 @@
         </ol>
       </section>
 
-      <section class="card" id="razor-dig">
+      <section id="razor-dig">
         <h2>Razor clams</h2>
-        <p>Only on announced dig days at Twin Harbors, Copalis, Mocrocks, Long Beach or Kalaloch (Razors tab). Winter digs are on evening low tides, noon to midnight; the best digging is 1 to 2 hours before low.</p>
+        <p>Only on announced dig days at Twin Harbors, Copalis, Mocrocks, Long Beach or Kalaloch (Razor Clams map). Winter digs are on evening low tides, noon to midnight; the best digging is 1 to 2 hours before low.</p>
         <h3>With a clam gun</h3>
         <ol class="steps">
           <li>Walk the wet sand near the surf and look for a <b>show</b>: a dimple, a doughnut-shaped ring or a keyhole-shaped hole. Thumping the sand with your foot or the gun can make clams show.</li>
@@ -320,7 +272,7 @@
         </ol>
       </section>
 
-      <section class="card" id="cooking">
+      <section id="cooking">
         <h2>Clean and cook</h2>
         <ul>
           <li><b>Crab:</b> keep them cool and damp, with a towel soaked in seawater over them and ice nearby, but don't leave them sitting in water. Boil 10 to 15 minutes in salted water (3 to 5 oz of salt per gallon), then cool them in cold water. Throw out the guts.</li>
@@ -330,7 +282,7 @@
         </ul>
       </section>
 
-      <section class="card" id="checklist">
+      <section id="checklist">
         <h2>Checklists</h2>
         <h3>Crabbing</h3>
         <ul class="check">
@@ -342,7 +294,7 @@
         <h3>Clams and oysters</h3>
         <ul class="check">
           <li>License</li>
-          <li>Beach teal on the map, with what you want not on its closed list</li>
+          <li>Beach open on the map, with what you want not on its closed list</li>
           <li>Minus tide picked, arriving an hour early (headlamp in winter)</li>
           <li>Shovel or fork, one container per person, gloves, boots</li>
           <li>Gauge for 1½" and 2½", oyster knife, lidded jar for oyster meat</li>
@@ -358,163 +310,173 @@
 
     <!-- ===================== IDENTIFY ===================== -->
     <div data-view="identify" hidden>
-      <section class="card">
+      <section>
         <p class="lede">What you'll find, how to tell them apart, and whether you can keep them.</p>
         <p class="jump"><a href="#id-crab">Crab</a><span class="sep">·</span><a href="#id-clams">Clams</a><span class="sep">·</span><a href="#id-big">Big clams</a><span class="sep">·</span><a href="#id-oyster">Oysters</a><span class="sep">·</span><a href="#id-razor">Razor clams</a><span class="sep">·</span><a href="#credits">Photo credits</a></p>
         <p class="aside">Field marks are from common field guides; limits are WDFW's. Photos are freely licensed from Wikimedia Commons (credits at the bottom).</p>
       </section>
 
-      <p class="group-title" id="id-crab">Crab</p>
-      <section class="card species" data-sp="dungeness">
-        <img src="images/dungeness.jpg" alt="Dungeness crab" loading="lazy">
+      <h2 id="id-crab">Crab</h2>
+      <div class="sheet">
+      <section class="species" data-sp="dungeness">
+        <div class="photo"><img src="images/dungeness.jpg" alt="Dungeness crab" loading="lazy"></div>
         <div class="body">
-          <p class="nm">Dungeness crab</p><p class="sci">Metacarcinus magister</p>
+          <p class="id"><span>No. 01</span><span>Cancridae</span></p><p class="sci">Metacarcinus magister</p><p class="nm">Dungeness crab</p>
+          <dl class="facts"><dt>Keep</dt><dd>Males only, hard shell</dd><dt>Size</dt><dd>6¼" Puget Sound, 6" coast</dd><dt>Limit</dt><dd>5 Puget Sound, 6 coast</dd></dl>
           <ul>
             <li>Purplish-tan to brown shell, wider than long, with a row of small teeth along the front edge.</li>
             <li>Claws are light with <b>white tips</b>.</li>
             <li>The one most people are after.</li>
           </ul>
-          <dl class="facts"><dt>Keep</dt><dd>Males only, hard shell</dd><dt>Size</dt><dd>6¼" Puget Sound, 6" coast</dd><dt>Limit</dt><dd>5 Puget Sound, 6 coast</dd></dl>
         </div>
       </section>
-      <section class="card species" data-sp="redrock">
-        <img src="images/redrock.jpg" alt="Red rock crab" loading="lazy">
+      <section class="species" data-sp="redrock">
+        <div class="photo"><img src="images/redrock.jpg" alt="Red rock crab" loading="lazy"></div>
         <div class="body">
-          <p class="nm">Red rock crab</p><p class="sci">Cancer productus</p>
+          <p class="id"><span>No. 02</span><span>Cancridae</span></p><p class="sci">Cancer productus</p><p class="nm">Red rock crab</p>
+          <dl class="facts"><dt>Keep</dt><dd>Either sex, hard shell</dd><dt>Size</dt><dd>5"</dd><dt>Limit</dt><dd>6</dd></dl>
           <ul>
             <li>Brick-red shell, heavier and more fan-shaped than a Dungeness.</li>
             <li>Big claws with <b>black tips</b>: the easiest way to tell it from a Dungeness.</li>
             <li>Common around rocks and piers. Good eating, less meat in the body.</li>
           </ul>
-          <dl class="facts"><dt>Keep</dt><dd>Either sex, hard shell</dd><dt>Size</dt><dd>5"</dd><dt>Limit</dt><dd>6</dd></dl>
         </div>
       </section>
+      </div>
 
-      <p class="group-title" id="id-clams">Clams</p>
-      <section class="card species" data-sp="manila">
-        <img src="images/manila.jpg" alt="Manila clams" loading="lazy">
+      <h2 id="id-clams">Clams</h2>
+      <div class="sheet">
+      <section class="species" data-sp="manila">
+        <div class="photo"><img src="images/manila.jpg" alt="Manila clams" loading="lazy"></div>
         <div class="body">
-          <p class="nm">Manila clam</p><p class="sci">Ruditapes philippinarum</p>
+          <p class="id"><span>No. 03</span><span>Veneridae</span></p><p class="sci">Ruditapes philippinarum</p><p class="nm">Manila clam</p>
+          <dl class="facts"><dt>Depth</dt><dd>2–4"</dd><dt>Size</dt><dd>1½"</dd><dt>Limit</dt><dd>Part of 40 clams / 10 lb</dd></dl>
           <ul>
             <li>Oval, a bit longer than tall, with fine ridges in both directions making a <b>crosshatch</b>.</li>
             <li>Colors and patterns vary a lot. Inside often has purple near the edge.</li>
             <li>Shallow, in gravel: the easiest clam for beginners. Steamer favorite.</li>
           </ul>
-          <dl class="facts"><dt>Depth</dt><dd>2–4"</dd><dt>Size</dt><dd>1½"</dd><dt>Limit</dt><dd>Part of 40 clams / 10 lb</dd></dl>
         </div>
       </section>
-      <section class="card species" data-sp="littleneck">
-        <img src="images/littleneck.jpg" alt="Native littleneck clam" loading="lazy">
+      <section class="species" data-sp="littleneck">
+        <div class="photo"><img src="images/littleneck.jpg" alt="Native littleneck clam" loading="lazy"></div>
         <div class="body">
-          <p class="nm">Native littleneck</p><p class="sci">Leukoma staminea</p>
+          <p class="id"><span>No. 04</span><span>Veneridae</span></p><p class="sci">Leukoma staminea</p><p class="nm">Native littleneck</p>
+          <dl class="facts"><dt>Depth</dt><dd>2–6"</dd><dt>Size</dt><dd>1½"</dd><dt>Limit</dt><dd>Part of 40 clams / 10 lb</dd></dl>
           <ul>
             <li>Rounder than a manila, with the same crosshatch ridges.</li>
             <li>Usually plain gray-white outside; inside is white with no purple.</li>
             <li>A little deeper and firmer gravel than manilas.</li>
           </ul>
-          <dl class="facts"><dt>Depth</dt><dd>2–6"</dd><dt>Size</dt><dd>1½"</dd><dt>Limit</dt><dd>Part of 40 clams / 10 lb</dd></dl>
         </div>
       </section>
-      <section class="card species" data-sp="butter">
-        <img src="images/butter.jpg" alt="Butter clam" loading="lazy">
+      <section class="species" data-sp="butter">
+        <div class="photo"><img src="images/butter.jpg" alt="Butter clam" loading="lazy"></div>
         <div class="body">
-          <p class="nm">Butter clam</p><p class="sci">Saxidomus gigantea</p>
+          <p class="id"><span>No. 05</span><span>Veneridae</span></p><p class="sci">Saxidomus gigantea</p><p class="nm">Butter clam</p>
+          <dl class="facts"><dt>Depth</dt><dd>8–14"</dd><dt>Size</dt><dd>1½"</dd><dt>Limit</dt><dd>Part of 40 clams / 10 lb</dd></dl>
           <ul>
             <li>Big, heavy, chalky white-gray shell with <b>only concentric rings</b>, no crosshatch.</li>
             <li>Lives deeper, so dig beside the hole.</li>
             <li>Often on DOH's "closed for" list even when the beach is open. Check the beach popup.</li>
           </ul>
-          <dl class="facts"><dt>Depth</dt><dd>8–14"</dd><dt>Size</dt><dd>1½"</dd><dt>Limit</dt><dd>Part of 40 clams / 10 lb</dd></dl>
         </div>
       </section>
-      <section class="card species" data-sp="cockle">
-        <img src="images/cockle.jpg" alt="Heart cockle" loading="lazy">
+      <section class="species" data-sp="cockle">
+        <div class="photo"><img src="images/cockle.jpg" alt="Heart cockle" loading="lazy"></div>
         <div class="body">
-          <p class="nm">Heart cockle</p><p class="sci">Clinocardium nuttallii</p>
+          <p class="id"><span>No. 06</span><span>Cardiidae</span></p><p class="sci">Clinocardium nuttallii</p><p class="nm">Heart cockle</p>
+          <dl class="facts"><dt>Depth</dt><dd>Surface–2"</dd><dt>Size</dt><dd>2½"</dd><dt>Limit</dt><dd>Part of 40 clams / 10 lb</dd></dl>
           <ul>
             <li>Round, puffy shell with <b>strong ribs radiating from the hinge</b>.</li>
             <li>Sits right at the surface; sometimes you can rake them up or spot them lying on top.</li>
             <li>Note the larger minimum size.</li>
           </ul>
-          <dl class="facts"><dt>Depth</dt><dd>Surface–2"</dd><dt>Size</dt><dd>2½"</dd><dt>Limit</dt><dd>Part of 40 clams / 10 lb</dd></dl>
         </div>
       </section>
-      <section class="card species" data-sp="varnish">
-        <img src="images/varnish.jpg" alt="Varnish clam" loading="lazy">
+      <section class="species" data-sp="varnish">
+        <div class="photo"><img src="images/varnish.jpg" alt="Varnish clam" loading="lazy"></div>
         <div class="body">
-          <p class="nm">Varnish clam</p><p class="sci">Nuttallia obscurata</p>
+          <p class="id"><span>No. 07</span><span>Psammobiidae</span></p><p class="sci">Nuttallia obscurata</p><p class="nm">Varnish clam</p>
+          <dl class="facts"><dt>Depth</dt><dd>4–8"</dd><dt>Size</dt><dd>None stated</dd><dt>Limit</dt><dd>Part of 40 clams / 10 lb</dd></dl>
           <ul>
             <li>Flat, oval shell with a <b>shiny brown coating</b> that looks varnished; purple inside.</li>
             <li>A non-native that's spread through Puget Sound.</li>
             <li>Often closed for biotoxins along with butter clams.</li>
           </ul>
-          <dl class="facts"><dt>Depth</dt><dd>4–8"</dd><dt>Size</dt><dd>None stated</dd><dt>Limit</dt><dd>Part of 40 clams / 10 lb</dd></dl>
         </div>
       </section>
+      </div>
 
-      <p class="group-title" id="id-big">Big clams</p>
-      <section class="card species" data-sp="horse">
-        <img src="images/horse.jpg" alt="Horse clam siphons showing at the beach surface" loading="lazy">
+      <h2 id="id-big">Big clams</h2>
+      <div class="sheet">
+      <section class="species" data-sp="horse">
+        <div class="photo"><img src="images/horse.jpg" alt="Horse clam siphons showing at the beach surface" loading="lazy"></div>
         <div class="body">
-          <p class="nm">Horse clam (gaper)</p><p class="sci">Tresus capax / T. nuttallii</p>
+          <p class="id"><span>No. 08</span><span>Mactridae</span></p><p class="sci">Tresus capax / T. nuttallii</p><p class="nm">Horse clam (gaper)</p>
+          <dl class="facts"><dt>Depth</dt><dd>1–2 ft</dd><dt>Size</dt><dd>Any</dd><dt>Limit</dt><dd>First 7 dug</dd></dl>
           <ul>
             <li>Large oval shell that <b>gapes open</b> at one end, often with a flaky brown skin.</li>
             <li>Big neck (siphon) with a leathery tip. The photo shows what you actually see: siphon tips at the surface, or a large hole that squirts.</li>
             <li>Can't rebury, so you keep the first seven you dig.</li>
           </ul>
-          <dl class="facts"><dt>Depth</dt><dd>1–2 ft</dd><dt>Size</dt><dd>Any</dd><dt>Limit</dt><dd>First 7 dug</dd></dl>
         </div>
       </section>
-      <section class="card species" data-sp="geoduck">
-        <img src="images/geoduck.jpg" alt="Geoduck" loading="lazy">
+      <section class="species" data-sp="geoduck">
+        <div class="photo"><img src="images/geoduck.jpg" alt="Geoduck" loading="lazy"></div>
         <div class="body">
-          <p class="nm">Geoduck</p><p class="sci">Panopea generosa</p>
+          <p class="id"><span>No. 09</span><span>Hiatellidae</span></p><p class="sci">Panopea generosa</p><p class="nm">Geoduck</p>
+          <dl class="facts"><dt>Depth</dt><dd>2–3 ft</dd><dt>Size</dt><dd>Any</dd><dt>Limit</dt><dd>First 1 dug</dd></dl>
           <ul>
             <li>Pronounced "gooey-duck." The biggest burrowing clam: a <b>huge neck that can't fit inside the shell</b>.</li>
             <li>The show is a large oval hole, at the very lowest tides.</li>
             <li>Keeping only the neck is illegal.</li>
           </ul>
-          <dl class="facts"><dt>Depth</dt><dd>2–3 ft</dd><dt>Size</dt><dd>Any</dd><dt>Limit</dt><dd>First 1 dug</dd></dl>
         </div>
       </section>
+      </div>
 
-      <p class="group-title" id="id-oyster">Oysters</p>
-      <section class="card species" data-sp="oyster">
-        <img src="images/oyster.jpg" alt="Pacific oyster" loading="lazy">
+      <h2 id="id-oyster">Oysters</h2>
+      <div class="sheet">
+      <section class="species" data-sp="oyster">
+        <div class="photo"><img src="images/oyster.jpg" alt="Pacific oyster" loading="lazy"></div>
         <div class="body">
-          <p class="nm">Pacific oyster</p><p class="sci">Magallana (Crassostrea) gigas</p>
+          <p class="id"><span>No. 10</span><span>Ostreidae</span></p><p class="sci">Magallana (Crassostrea) gigas</p><p class="nm">Pacific oyster</p>
+          <dl class="facts"><dt>Where</dt><dd>On top of the beach</dd><dt>Size</dt><dd>2½"</dd><dt>Limit</dt><dd>18</dd></dl>
           <ul>
             <li>Rough, frilly, irregular shell, gray-white with purple streaks; one cupped side and one flat.</li>
             <li>Lies loose on gravel or stuck to rocks and other oysters.</li>
             <li>Shuck on the beach and leave the shells (see How-To).</li>
           </ul>
-          <dl class="facts"><dt>Where</dt><dd>On top of the beach</dd><dt>Size</dt><dd>2½"</dd><dt>Limit</dt><dd>18</dd></dl>
         </div>
       </section>
+      </div>
 
-      <p class="group-title" id="id-razor">Razor clams</p>
-      <section class="card species" data-sp="razor">
-        <img src="images/razor.jpg" alt="Pacific razor clam" loading="lazy">
+      <h2 id="id-razor">Razor clams</h2>
+      <div class="sheet">
+      <section class="species" data-sp="razor">
+        <div class="photo"><img src="images/razor.jpg" alt="Pacific razor clam" loading="lazy"></div>
         <div class="body">
-          <p class="nm">Pacific razor clam</p><p class="sci">Siliqua patula</p>
+          <p class="id"><span>No. 11</span><span>Pharidae</span></p><p class="sci">Siliqua patula</p><p class="nm">Pacific razor clam</p>
+          <dl class="facts"><dt>Where</dt><dd>Ocean beach, +3 to −2 ft tide</dd><dt>Size</dt><dd>Any</dd><dt>Limit</dt><dd>First 15 dug</dd></dl>
           <ul>
             <li>Long oval shell, thin and glossy <b>golden-brown</b>, with sharp edges.</li>
             <li>Only on the ocean beaches, in the surf zone; they dig fast.</li>
-            <li>Dig only on announced days (Razors tab).</li>
+            <li>Dig only on announced days (Razor Clams map).</li>
           </ul>
-          <dl class="facts"><dt>Where</dt><dd>Ocean beach, +3 to −2 ft tide</dd><dt>Size</dt><dd>Any</dd><dt>Limit</dt><dd>First 15 dug</dd></dl>
         </div>
       </section>
+      </div>
 
-      <section class="card" id="credits">
+      <section id="credits">
         <h2>Photo credits</h2>
         <ul id="credit-list" class="small"></ul>
       </section>
     </div>
 
-    <section class="card" id="links">
+    <section id="links">
       <h2>Official sources</h2>
-      <ul class="rows links">
+      <ul class="links">
         <li><a href="https://wdfw.wa.gov/fishing/shellfishing-regulations/crab" target="_blank" rel="noopener">WDFW crab rules by area<small>Seasons, limits, gear</small></a></li>
         <li><a href="https://wdfw.wa.gov/fishing/basics/recreational-crabbing-puget-sound" target="_blank" rel="noopener">WDFW: crabbing in Puget Sound<small>Basics with photos</small></a></li>
         <li><a href="https://wdfw.wa.gov/places-to-go/shellfish-beaches" target="_blank" rel="noopener">WDFW shellfish beaches<small>Seasons and species for each beach</small></a></li>
@@ -543,7 +505,7 @@
         }
         v = v || 'rules';
         document.querySelectorAll('main [data-view]').forEach((el) => { el.hidden = el.dataset.view !== v; });
-        document.querySelectorAll('.tabs a[data-tab]').forEach((a) => {
+        document.querySelectorAll('.nav a[data-tab]').forEach((a) => {
           if (a.dataset.tab === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
         });
         if (target) target.scrollIntoView({ block: 'start' });
@@ -565,7 +527,7 @@
           const p = document.createElement('p');
           p.className = 'credit';
           p.innerHTML = 'Photo: <a href="' + esc(v.page) + '" target="_blank" rel="noopener">' + esc(v.artist || 'Wikimedia Commons') + '</a> · ' + esc(v.license);
-          card.querySelector('img').after(p);
+          card.querySelector('.body').append(p);
         });
       }).catch(() => {});
     })();

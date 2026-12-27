@@ -3,110 +3,107 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0E2238">
+  <meta name="theme-color" content="#F5F0E6">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Puget Sound Shellfish</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
         integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw=="
         crossorigin="anonymous" referrerpolicy="no-referrer">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="preload" href="fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/courier-prime.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="specimen.css">
 </head>
 <body>
-  <header class="top">
-    <p class="eyebrow">Puget Sound · Washington</p>
-    <h1>Shellfish</h1>
-    <nav class="tabs" aria-label="Sections">
-      <a href="#crab" data-tab="crab">Crab</a>
-      <a href="#clams" data-tab="clams">Clams &amp; Oysters</a>
-      <a href="#razors" data-tab="razors">Razors</a>
-      <a href="guide.html">Guide</a>
-    </nav>
-  </header>
+<header class="nav">
+  <h1>Puget Sound Shellfish</h1>
+  <nav aria-label="Sections">
+    <a href="#crab" data-tab="crab">Crab</a>
+    <a href="#clams" data-tab="clams">Clams &amp; Oysters</a>
+    <a href="#razors" data-tab="razors">Razor Clams</a>
+    <a href="guide.html">Guide</a>
+  </nav>
+</header>
 
-  <main>
-    <section class="card flush" id="map-card">
-      <div id="map" role="region" aria-label="Map of crab areas and shellfish beaches"></div>
-      <p class="keys small muted" data-view="crab">
-        <span><i class="key k-crab"></i>Open for crab</span>
-        <span><i class="key k-crab-off"></i>Closed</span>
-      </p>
-      <p class="keys small muted" data-view="clams" hidden>
-        <span><i class="key k-open"></i>Open</span>
-        <span><i class="key k-cond"></i>Conditional</span>
-        <span><i class="key k-tox"></i>Health closure</span>
-        <span><i class="key k-closed"></i>Season closed</span>
-      </p>
-      <p class="keys small muted" data-view="razors" hidden>
-        <span><i class="key k-razor"></i>Dig today</span>
-        <span><i class="key k-razor-next"></i>Dig coming up</span>
-        <span><i class="key k-razor-tox"></i>Toxin closure</span>
-        <span><i class="key k-razor-off"></i>Closed</span>
-      </p>
-    </section>
+<main>
+  <section class="info" id="crab-info" data-view="crab" aria-label="Crab today"></section>
+  <section class="info" data-view="clams" aria-label="Clams and oysters today" hidden>
+    <div id="clam-now"><p class="label">Open Now</p><p class="big">Loading…</p></div>
+    <div id="clam-tide"><p class="label">Next Minus Tide</p><p class="big">Loading…</p></div>
+    <div id="clam-check"></div>
+  </section>
+  <section class="info" id="razor-info" data-view="razors" aria-label="Razor clams today" hidden></section>
 
-    <section class="card" id="crab-card" data-view="crab">
-      <div class="section-head">
-        <h2>Crab</h2>
-        <span class="small muted" id="crab-sub"></span>
+  <div class="sect" id="map-card">
+    <h2 data-view="crab">Crab Areas</h2><h2 data-view="clams" hidden>Where to Dig</h2><h2 data-view="razors" hidden>Razor Clam Beaches</h2>
+    <a data-view="crab" href="seafloor.html">Explore the seafloor →</a>
+  </div>
+  <div class="areas" id="areas" data-view="clams" role="group" aria-label="Choose an area" hidden></div>
+  <section class="field" id="field">
+    <div class="plate">
+      <div class="window"><div id="map" role="region" aria-label="Map of crab areas and shellfish beaches"></div></div>
+      <div class="legend" id="legend">
+        <span data-view="crab"><i class="sw open"></i>open</span>
+        <span data-view="crab"><i class="sw shut"></i>closed</span>
+        <span data-view="clams" hidden><i class="pin open"></i>open</span>
+        <span data-view="clams" hidden><i class="pin cond"></i>conditional</span>
+        <span data-view="clams" hidden><i class="pin tox"></i>health closure</span>
+        <span data-view="clams" hidden><i class="pin season"></i>closed or not monitored</span>
+        <span data-view="clams" hidden><i class="pin open faint"></i>faded: other areas</span>
+        <span data-view="razors" hidden><i class="bar today"></i>today</span>
+        <span data-view="razors" hidden><i class="bar next"></i>approved</span>
+        <span data-view="razors" hidden><i class="bar maybe"></i>tentative</span>
+        <span data-view="razors" hidden><i class="bar tox"></i>toxin closure</span>
+        <span data-view="razors" hidden><i class="bar none"></i>closed</span>
+        <span class="deep" data-view="crab razors">shallow<i class="depth"></i>300 ft+</span>
       </div>
-      <p id="crab-error" class="error small" hidden></p>
-      <div id="crab-list"></div>
-    </section>
-
-    <section class="card" id="tides" data-view="clams" hidden>
-      <div class="section-head">
-        <h2>Low tides · Seattle</h2>
-        <span class="small muted">Next 14 days</span>
+    </div>
+    <div class="list" data-view="crab"><p id="crab-error" class="error" hidden></p><div id="crab-a"></div><div id="crab-b"></div><div id="crab-c"></div></div>
+    <div class="list scene" data-view="clams" hidden>
+      <p id="beach-error" class="error" hidden></p>
+      <div class="scene-head"><h3 id="area-name" aria-live="polite">Loading beaches…</h3><p id="area-count" class="value"></p></div>
+      <div class="art" id="art" hidden><img id="art-img" alt=""><div id="pins"></div></div>
+      <div class="legend" id="art-key" hidden>
+        <span data-kind="open"><i class="spot open"></i>open</span>
+        <span data-kind="cond"><i class="spot cond"></i>conditional</span>
+        <span data-kind="tox"><i class="spot tox"></i>health closure</span>
+        <span data-kind="behind"><i class="spot open behind"></i>dashed: behind the hill</span>
       </div>
-      <p id="tides-error" class="error small" hidden></p>
-      <div id="tide-strip" class="tide-strip" aria-live="polite"><span class="small muted">Loading…</span></div>
-      <p class="small muted note">Feet above MLLW at NOAA 9447130. Minus tides in teal are best for clams and oysters. Hood Canal and South Sound run later.</p>
-    </section>
+      <p id="art-none" class="note" hidden>No drawing of this area yet. Its beaches are listed here and marked on the map.</p>
+      <div class="under"><div class="specimen" id="beach-card" hidden></div><div id="beach-table"></div></div>
+    </div>
+    <div class="list" data-view="razors" hidden><p id="razor-error" class="error" hidden></p><div id="razor-table"></div></div>
+  </section>
 
-    <section class="card" id="clams-card" data-view="clams" hidden>
-      <div class="section-head">
-        <h2>Open for clams &amp; oysters</h2>
-        <span class="small muted">From Seattle</span>
-      </div>
-      <p id="beach-error" class="error small" hidden></p>
-      <ol id="beach-list" class="rows beach-list"><li class="small muted">Loading…</li></ol>
-      <p id="beach-updated" class="small muted note"></p>
-    </section>
+  <section id="tides" data-view="clams" aria-label="Tides" hidden>
+    <div class="sect"><h2 id="tide-title">Tides</h2><span class="pager"><button type="button" id="tide-back" disabled>← Earlier</button><button type="button" id="tide-on">Later →</button></span></div>
+    <p id="tides-error" class="error" hidden></p>
+    <div class="tide" id="tide-chart"></div>
+    <div class="legend"><span><i class="sw open"></i>water</span><span><i class="sw bare"></i>below 0 ft, best digging</span><span><i class="sw night"></i>dark out</span></div>
+    <div id="tide-list"></div>
+    <p class="note" id="tide-note"></p>
+  </section>
+  <section data-view="razors" aria-label="Razor clam dig days" hidden>
+    <div class="sect"><h2>Next Digs</h2></div>
+    <div id="razor-cal"></div>
+    <div id="razor-months" class="digcal" hidden></div>
+    <p id="razor-note" class="note"></p>
+  </section>
+</main>
 
-    <section class="card" id="razors-card" data-view="razors" hidden>
-      <div class="section-head">
-        <h2>Razor clams</h2>
-        <span class="small muted" id="razor-sub"></span>
-      </div>
-      <p id="razor-error" class="error small" hidden></p>
-      <ul id="razor-list" class="rows"></ul>
-      <h3 class="cal-head">Dig calendar</h3>
-      <ul id="razor-cal" class="rows cal"></ul>
-      <p id="razor-note" class="small muted note"></p>
-    </section>
-
-    <section class="card" id="check">
-      <h2>Check before you go</h2>
-      <ul class="rows links">
-        <li><a href="guide.html">Beginner guide<small>Licenses, gear, limits, how it all works</small></a></li>
-        <li data-view="clams razors"><a href="https://fortress.wa.gov/doh/biotoxin/biotoxin.html" target="_blank" rel="noopener">DOH shellfish safety map<small>Biotoxin and pollution closures</small></a></li>
-        <li data-view="crab"><a href="https://wdfw.wa.gov/fishing/shellfishing-regulations/crab" target="_blank" rel="noopener">WDFW crab seasons<small>Area dates and limits</small></a></li>
-        <li data-view="clams"><a href="https://wdfw.wa.gov/places-to-go/shellfish-beaches" target="_blank" rel="noopener">WDFW shellfish beaches<small>Per-beach seasons and species</small></a></li>
-        <li data-view="razors"><a href="https://wdfw.wa.gov/fishing/shellfishing-regulations/razor-clams" target="_blank" rel="noopener">WDFW razor clam digs<small>Dig dates, changes and cancellations</small></a></li>
-        <li><a href="https://wdfw.wa.gov/fishing/regulations/emergency-rules" target="_blank" rel="noopener">WDFW emergency rules<small>In-season changes override everything</small></a></li>
-        <li data-view="clams"><a href="https://tidesandcurrents.noaa.gov/stationhome.html?id=9447130" target="_blank" rel="noopener">NOAA Seattle tides<small>Full predictions</small></a></li>
-      </ul>
-    </section>
-
-    <p class="footer small">Unofficial. Beach status live from WA DOH/WDFW, tides from NOAA. Crab dates are kept by hand and can lag WDFW.</p>
-  </main>
+<footer>
+  <div class="sect"><h2>About This Page</h2></div>
+  <p>Emergency rules override everything here. This site is unofficial: beach status is live from the state Department of Health and WDFW and tides are from NOAA, but crab dates are kept by hand and can lag WDFW.</p>
+</footer>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"
           integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g=="
           crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="vendor/d3-contour.min.js"></script>
+  <script src="tidechart.js"></script>
+  <script src="digcalendar.js"></script>
+  <script src="printmap.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

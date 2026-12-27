@@ -34,7 +34,7 @@ jobs:
           git commit -qam 'Refresh razor clam digs from WDFW'
           git push -q
       - name: Collect site files
-        run: mkdir _site && cp -r index.html guide.html app.js styles.css icon.svg data images _site/
+        run: mkdir _site && cp -r index.html guide.html seafloor.html seafloor.js app.js tidechart.js digcalendar.js printmap.js specimen.css icon.svg data images fonts vendor _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
       - id: deploy

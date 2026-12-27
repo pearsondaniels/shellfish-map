@@ -6,16 +6,18 @@
 
   const SEATTLE = [47.6062, -122.3321];
   const TZ = 'America/Los_Angeles';
-  const HOME = [[47.03, -123.16], [48.24, -122.14]];   // Puget Sound, for the default view
-  const BEACH_LAYER = 'https://services8.arcgis.com/rGGrs6HCnw87OFOT/ArcGIS/rest/services/Recreational_Shellfish_Beaches/FeatureServer/0';
+  const HOME = [[47.06, -123.1], [48.16, -122.2]];   // Puget Sound, for the default view
+  // The service behind DOH's own safety map, refreshed daily. Their open-data copy (Recreational_Shellfish_Beaches) can sit
+  // for weeks: in Dec 2026 it was a month old and still listed closed beaches as open. Don't go back to it.
+  const BEACH_LAYER = 'https://fortress.wa.gov/doh/arcgis2/arcgis/rest/services/Biotoxin/Biotoxin_v4/MapServer/6';
   const DOH_MAP = 'https://fortress.wa.gov/doh/biotoxin/biotoxin.html';
   const CRAB_PAGE = 'https://wdfw.wa.gov/fishing/shellfishing-regulations/crab';
   const RAZOR_PAGE = 'https://wdfw.wa.gov/fishing/shellfishing-regulations/razor-clams';
-  const COLORS = { crab: '#F28A3C', clam: '#4FD1B8', closed: '#8592A3', tox: '#E5484D', navy: '#0E2238' };
+  const TOXIN_PAGE = 'https://wdfw.wa.gov/fishing/basics/domoic-acid/levels';
+  const INK = '#2E4A2E', PAPER = '#F5F0E6', GOLD = '#F2BC42', CORAL = '#E07A5A';
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const dark = window.matchMedia('(prefers-color-scheme: dark)');
 
   /* ---------- dates (always Pacific) ---------- */
   function todayPacific() {
@@ -29,7 +31,7 @@
   }
   function fmtClock(hh, mm) {
     const h = hh % 12 || 12;
-    return h + ':' + String(mm).padStart(2, '0') + (hh < 12 ? ' AM' : ' PM');
+    return h + ':' + String(mm).padStart(2, '0') + (hh < 12 ? ' am' : ' pm');
   }
   function dayName(ymd) {
     const [y, m, d] = ymd.split('-').map(Number);
@@ -37,33 +39,36 @@
   }
 
   /* ---------- map ---------- */
-  const map = L.map('map', { zoomControl: true, attributionControl: true }).fitBounds(HOME);
-  // OSM standard tiles (CARTO's free basemaps now require an API key). Dark mode darkens them with a CSS filter.
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-  }).addTo(map);
+  const map = L.map('map', { minZoom: 6, maxZoom: 13, maxBounds: [[44, -131], [50.5, -118]], zoomSnap: 0.25, zoomDelta: 1, wheelPxPerZoomLevel: 90, zoomControl: false, maxBoundsViscosity: 0.8, zoomAnimation: true }).fitBounds(HOME);
+  map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+  L.control.zoom({ position: 'bottomleft' }).addTo(map);
+  const print = new L.PrintMap().addTo(map);
   map.createPane('beaches').style.zIndex = 450;
 
   // Each view owns one layer group; only the active one is on the map.
   const groups = { crab: L.layerGroup(), clams: L.layerGroup(), razors: L.layerGroup() };
   const bounds = { crab: L.latLngBounds(HOME), clams: L.latLngBounds(HOME), razors: null };
-  let view = null;
+  let view = null, crabAreas = null, area = null;
 
   function setView(name, opts) {
     if (!groups[name]) name = 'crab';
     const changed = name !== view;
     view = name;
+    print.setAreas(name === 'crab' ? crabAreas : null, name === 'clams');
     for (const [k, g] of Object.entries(groups)) {
       if (k === name) g.addTo(map); else g.remove();
     }
     document.querySelectorAll('[data-view]').forEach((el) => {
       el.hidden = !el.dataset.view.split(' ').includes(name);
     });
-    document.querySelectorAll('.tabs a[data-tab]').forEach((a) => {
+    document.querySelectorAll('.nav a[data-tab]').forEach((a) => {
       if (a.dataset.tab === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    if ((changed || (opts && opts.refit)) && bounds[name]) map.fitBounds(bounds[name], { padding: [12, 12] });
+    map.closePopup();
+    $('field').className = 'field ' + name;   // the clam view gives the map less room, so tell it to measure again
+    map.invalidateSize({ animate: false });
+    if (name === 'clams' && area) { frameArea(true); pickBeach(picked); return; }
+    if ((changed || (opts && opts.refit)) && bounds[name]) map.fitBounds(bounds[name], { padding: [12, 12], animate: false });
   }
 
   function viewFromHash() {
@@ -76,24 +81,28 @@
     if (location.hash === '#tides') $('tides').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
+  // The typewriter label used for every popup and for the picture: number and family, name, facts, links.
+  const place = (lat, lon) => lat.toFixed(2) + 'N ' + Math.abs(lon).toFixed(2) + 'W';
+  const link = (href, text) => '<a href="' + href + '" target="_blank" rel="noopener">' + esc(text) + '</a>';
+  // The first fact is the status, set a little stronger; mark is the map symbol beside it, if there is one.
+  function specimen(id, family, name, facts, links, mark) {
+    const [status, ...rest] = facts.filter(Boolean).map(esc);
+    return '<div class="sp"><p class="id"><span>' + esc(id) + '</span><span>' + esc(family) + '</span></p><p class="name">' + esc(name) + '</p><p class="status">' + (mark || '') + status + '</p><p class="st">' +
+      rest.join('<br>') + '</p><p class="links">' + links.join('') + '</p></div>';
+  }
+  const POPUP = { minWidth: 250, maxWidth: 290 };
+  // One answer in the row under the header: what it is, the answer in large type, a line or two of detail (HTML).
+  const fact = (label, value, ...detail) => '<div><p class="label">' + esc(label) + '</p><p class="big">' + esc(value) + '</p>' + detail.filter(Boolean).map((d) => '<p>' + d + '</p>').join('') + '</div>';
+  // The third column: pages to look at before digging. Each says what it settles.
+  const RULES = 'https://wdfw.wa.gov/fishing/regulations/emergency-rules', LICENSE = 'https://wdfw.wa.gov/licenses/fishing';
+  const checks = (...items) => '<div><p class="label">Check Before You Go</p><ul class="checks">' + items.concat([[RULES, 'Emergency rules', 'last-minute changes'], [LICENSE, 'Licenses', 'what you need to carry']])
+    .map(([href, text, why]) => '<li>' + link(href, text) + ' <span>' + esc(why) + '</span></li>').join('') + '</ul></div>';
+  const notice = (text) => text && '<span class="notice">' + esc(text) + '</span>';
+  const listing = (names) => (names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
+
   function showMap() { $('map-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 
   /* ---------- crab ---------- */
-  let crabLayer = null;
-
-  // One rule everywhere: filled orange = open, dashed outline with no fill = closed.
-  // Boundary lines contrast with the fill so neighbouring areas stay distinct.
-  function areaStyle(st) {
-    const edge = dark.matches ? 'rgba(255,255,255,0.9)' : 'rgba(14,34,56,0.8)';
-    return st && st.open
-      ? { color: edge, weight: 1.6, opacity: 1, fillColor: COLORS.crab, fillOpacity: 0.45, dashArray: null, _open: true }
-      : { color: edge, weight: 1.4, opacity: 0.75, fillColor: COLORS.navy, fillOpacity: 0.03, dashArray: '5 4', _open: false };
-  }
-  const onScheme = () => {
-    if (crabLayer) crabLayer.eachLayer((l) => l.setStyle(areaStyle({ open: l.options._open })));
-  };
-  if (dark.addEventListener) dark.addEventListener('change', onScheme); else dark.addListener(onScheme);
-
   // Annual windows ("annual": true, MM-DD) repeat every year; from > to crosses New Year.
   function annualMatch(w, today) {
     const md = today.slice(5), y = +today.slice(0, 4);
@@ -106,9 +115,9 @@
     for (const w of area.windows) {
       if (w.annual) {
         const m = annualMatch(w, today);
-        if (m.inside) return { open: true, label: 'Open', detail: 'Through ' + fmtYMD(m.end, true), end: fmtYMD(m.end, true), note: w.note || '' };
+        if (m.inside) return { open: true, label: 'Open', detail: 'Through ' + fmtYMD(m.end, true), end: fmtYMD(m.end, true), note: w.note || '', window: w };
       } else if (today >= w.from && today <= w.to) {
-        return { open: true, label: 'Open', detail: 'Through ' + fmtYMD(w.to, true), end: fmtYMD(w.to, true), note: w.note || '' };
+        return { open: true, label: 'Open', detail: 'Through ' + fmtYMD(w.to, true), end: fmtYMD(w.to, true), note: w.note || '', window: w };
       }
     }
     const starts = area.windows.map((w) => (w.annual ? annualMatch(w, today).start : w.from)).filter((d) => d > today).sort();
@@ -130,13 +139,31 @@
     a._layer.openPopup(L.latLng(a.label));
   }
 
-  function crabPopup(a, title, st) {
-    return '<div class="pt">' + esc(a.id) + ' · ' + esc(a.short) + '</div>' +
-      '<div class="pm">' + esc(title) + '</div>' +
-      '<div class="ps" style="color:' + (st.open ? '#d9732a' : 'inherit') + '">' + esc(st.label) +
-      (st.open ? ' through ' + esc(st.end) : '') + '</div>' +
-      (st.note || (!st.open && st.detail) ? '<div>' + esc(st.note || st.detail) + '</div>' : '') +
-      '<div class="pl"><a href="' + CRAB_PAGE + '" target="_blank" rel="noopener">WDFW crab rules</a></div>';
+  function crabPopup(a, st) {
+    return specimen('Area ' + a.id, 'Cancridae', a.short, [st.label + (st.open ? ' through ' + st.end : ''), st.note || (st.open ? '' : st.detail)], [link(CRAB_PAGE, 'WDFW crab rules')]);
+  }
+
+  // The part of a ring where keep(point) is true, cut along a line of latitude (axis 1) or longitude (axis 0).
+  function clipRing(ring, axis, at, above) {
+    const inside = (p) => (above ? p[axis] >= at : p[axis] <= at), out = [];
+    ring.forEach((q, i) => {
+      const p = ring[(i || ring.length) - 1];
+      if (inside(p) !== inside(q)) {
+        const t = (at - p[axis]) / (q[axis] - p[axis]);
+        out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+      }
+      if (inside(q)) out.push(q);
+    });
+    if (out.length) out.push(out[0]);
+    return out;
+  }
+  // Split an area the season only partly opens, so the closed part is hatched too.
+  function printAreas(rings, st) {
+    const w = st.window || {};
+    const cut = w.openNorthOf ? [1, w.openNorthOf, true] : w.openWestOf ? [0, w.openWestOf, false] : null;
+    if (!st.open || !cut) return [{ rings, closed: !st.open }];
+    const part = (above) => rings.map((r) => clipRing(r, cut[0], cut[1], above)).filter((r) => r.length > 3);
+    return [{ rings: part(cut[2]), closed: false }, { rings: part(!cut[2]), closed: true }];
   }
 
   async function loadCrab() {
@@ -147,62 +174,54 @@
       const today = todayPacific();
       const byId = new Map(cfg.areas.map((a) => [a.id, a]));
       const statuses = new Map(cfg.areas.map((a) => [a.id, crabStatus(a, cfg, today)]));
-      $('crab-sub').textContent = [...statuses.values()].filter((s) => s.open).length + ' of ' + cfg.areas.length + ' areas open';
-
       groups.crab.clearLayers();
-      crabLayer = L.geoJSON(geo, {
-        style: (f) => areaStyle(statuses.get(f.properties.AreaName)),
+      crabAreas = [];
+      L.geoJSON(geo, {
+        style: { stroke: false, fillOpacity: 0 },   // the engraved map draws the areas; this layer only takes taps
         onEachFeature: (f, lyr) => {
           const a = byId.get(f.properties.AreaName);
           if (!a) return;
-          lyr.bindPopup(() => crabPopup(a, f.properties.AreaTitle, statuses.get(a.id)));
+          lyr.bindPopup(() => crabPopup(a, statuses.get(a.id)), POPUP);
           a._layer = lyr;
+          const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+          crabAreas.push(...printAreas(polys.flat(), statuses.get(a.id)));
         }
       }).addTo(groups.crab);
+      if (view === 'crab') print.setAreas(crabAreas);
       for (const a of cfg.areas) {
-        const st = statuses.get(a.id);
-        L.tooltip({ permanent: true, direction: 'center', className: 'area-label' + (st.open ? ' open' : ''), interactive: false })
-          .setLatLng(a.label).setContent(esc(a.id + ' ' + a.short)).addTo(groups.crab);
+        L.tooltip({ permanent: true, opacity: 1, direction: 'center', className: 'tag' + (statuses.get(a.id).open ? '' : ' shut'), interactive: false })
+          .setLatLng(a.label).setContent('<b>' + esc(a.id) + '</b> ' + esc(a.short)).addTo(groups.crab);
       }
 
-      const list = $('crab-list');
-      list.innerHTML = '';
-      for (const r of (cfg.regions && cfg.regions.length ? cfg.regions : [{ name: '' }])) {
+      // Name and date carry each row. A note most of a region shares is said once, under the region's name.
+      const parts = cfg.regions.map((r) => {
         const areas = cfg.areas.filter((a) => a.region === r.id);
-        if (!areas.length) continue;
-        // Home region stays open; the others fold into one line each to keep the page short.
-        let parent = list;
-        if (r.name && r.home) {
-          const h = document.createElement('h3');
-          h.textContent = r.name;
-          list.appendChild(h);
-        } else if (r.name) {
-          const det = document.createElement('details');
-          det.className = 'region';
-          det.innerHTML = '<summary><span>' + esc(r.name) + '</span><span class="small muted">' +
-            areas.filter((a) => statuses.get(a.id).open).length + ' of ' + areas.length + ' open</span></summary>';
-          list.appendChild(det);
-          parent = det;
-        }
-        const ul = document.createElement('ul');
-        ul.className = 'rows';
-        for (const a of areas) {
+        const noteOf = (a) => {   // the status column already says closed, so only add what it doesn't
           const st = statuses.get(a.id);
-          const li = document.createElement('li');
-          const sub = st.open ? st.note : [st.detail, st.note].filter(Boolean).join(' · ');
-          li.innerHTML = '<div class="row"><span class="main"><b>' + esc(a.id) + ' · ' + esc(a.short) + '</b>' +
-            (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
-            '<span class="side"><span class="' + (st.open ? 'st-open' : 'st-closed') + '">' + esc(st.label) + '</span>' +
-            (st.open ? '<small>to ' + esc(st.end.replace(/, \d{4}$/, '')) + '</small>' : '') + '</span></div>';
-          li.addEventListener('click', () => {
-            if (!a._layer) return;
-            showMap();
-            focusArea(a);
-          });
-          ul.appendChild(li);
-        }
-        parent.appendChild(ul);
-      }
+          return [st.open || /^Closed for/.test(st.detail) ? '' : (st.label === 'Closed until summer' ? st.label + '. ' : '') + st.detail, st.note].filter(Boolean).join('. ');
+        };
+        const notes = areas.map(noteOf);
+        const shared = notes.find((n) => n && notes.filter((m) => m === n).length > areas.length / 2);
+        const part = table(['Area', r.name, 'Open Until'], areas.map((a) => {
+          const st = statuses.get(a.id), sub = noteOf(a) === shared ? '' : noteOf(a);
+          return { open: st.open, cells: [a.id, { name: a.short, sub, go: () => { if (a._layer) { showMap(); focusArea(a); } } }, st.open ? st.end.replace(/, \d{4}$/, '') : /^Closed/.test(st.label) ? 'closed' : 'check WDFW'] };
+        }));
+        if (shared) part.querySelectorAll('th')[1].insertAdjacentHTML('beforeend', '<small>' + esc(shared.replace(/^Pots;/, 'Pot dates;')) + '</small>');
+        part.className = 'three';
+        return part;
+      });
+      ['crab-a', 'crab-b', 'crab-c'].forEach((id, i) => $(id).replaceChildren(parts[i]));
+
+      const open = cfg.areas.filter((a) => statuses.get(a.id).open), shut = cfg.areas.filter((a) => !statuses.get(a.id).open);
+      const ends = new Map();
+      open.forEach((a) => { const e = statuses.get(a.id).end; ends.set(e, (ends.get(e) || 0) + 1); });
+      const next = [...ends].sort((x, y) => Date.parse(x[0]) - Date.parse(y[0]))[0];
+      const partly = open.filter((a) => { const w = statuses.get(a.id).window; return w.openNorthOf || w.openWestOf; });
+      $('crab-info').innerHTML =
+        fact('Open Now', open.length + ' of ' + cfg.areas.length + ' areas', shut.length && 'Closed: ' + esc(listing(shut.map((a) => a.short))) + '.',
+          ...partly.map((a) => notice(a.short + ': ' + statuses.get(a.id).note[0].toLowerCase() + statuses.get(a.id).note.slice(1) + '.'))) +
+        (next ? fact('Next Closing', next[0].replace(/, \d{4}$/, ''), 'Last day for ' + next[1] + (next[1] > 1 ? ' areas.' : ' area.')) : '') +
+        checks([CRAB_PAGE, 'Crab seasons', 'dates and gear by area'], ['guide.html#crc', 'Catch record card', 'needed for Dungeness in the Sound']);
     } catch (e) {
       showError(errBox, 'Crab areas didn\'t load (' + e.message + ').', loadCrab);
     }
@@ -238,9 +257,11 @@
   // Kinds: open | cond | season (WDFW season closed / unclassified) | tox (DOH health closure).
   // DOH marks a beach "Closed" for both reasons; DFWOpen tells them apart (1 = WDFW season open,
   // so the closure is DOH's).
+  // Same rule DOH uses for its combined status: a health closure first, then WDFW's season, then the beach's own rating.
+  const statusOf = (a) => (a.finalstatus === 'Closed' ? 'Closed' : a.DFWOpen === 0 ? 'WDFW Harvest Seasons Closed' : a.finalstatus);
   const RANK = { open: 1, cond: 2, season: 3, tox: 4 };
   function kindOf(a) {
-    const s = String(a.DOHDFWStatus || '').trim().toLowerCase();
+    const s = String(statusOf(a) || '').trim().toLowerCase();
     if (s === 'open') return 'open';
     if (s === 'conditionally open') return 'cond';
     if (s === 'closed' && a.DFWOpen === 1) return 'tox';
@@ -249,23 +270,20 @@
   function statusLabel(b) {
     if (b.kind === 'open') return 'Open';
     if (b.kind === 'cond') return 'Conditionally open';
-    if (b.kind === 'tox') return /pollution/i.test(b.popupStatus) ? 'Health closure: pollution' : 'Health closure';
+    if (b.kind === 'tox') return b.polluted ? 'Health closure: pollution' : 'Health closure';
     if (/unclassified/i.test(b.status)) return 'Unclassified (not monitored)';
     return 'Closed for the season';
   }
 
-  function markerStyle(kind) {
-    const far = map.getZoom() < 10;   // zoomed out: keep closed dots small so open ones stand out
-    switch (kind) {
-      case 'open': return { radius: 7, color: COLORS.navy, weight: 1.5, fillColor: COLORS.clam, fillOpacity: 1, opacity: 1 };
-      case 'cond': return { radius: 6, color: COLORS.clam, weight: 2, fillColor: COLORS.clam, fillOpacity: 0.3, opacity: 0.9 };
-      case 'tox': return { radius: far ? 3 : 4.5, color: COLORS.navy, weight: 1, fillColor: COLORS.tox, fillOpacity: 0.85, opacity: 0.6 };
-      default: return { radius: far ? 2.5 : 4, color: COLORS.navy, weight: 1, fillColor: COLORS.closed, fillOpacity: 0.7, opacity: 0.5 };
-    }
+  // Marks are ink on paper, told apart by shape so they don't rely on color.
+  function beachIcon(kind) {
+    const big = kind === 'open' || kind === 'cond';
+    return L.divIcon({ className: 'pin-box', html: '<i class="pin ' + kind + '"></i>', iconSize: big ? [26, 26] : [18, 18] });
   }
-  let beachLayer = null;
   const markersByKey = new Map();
-  map.on('zoomend', () => { if (beachLayer) beachLayer.eachLayer((m) => m.setStyle(markerStyle(m.options._kind))); });
+  const onZoom = () => { for (const el of [map.getContainer(), $('legend')]) el.classList.toggle('far', map.getZoom() < 10); };   // the legend shows the pins as drawn
+  map.on('zoomend', onZoom);
+  onZoom();
 
   function milesFromSeattle(lat, lon) {
     const R = 3958.8, toR = Math.PI / 180;
@@ -276,23 +294,28 @@
 
   // The layer repeats beaches (same name + coords), sometimes with different statuses: worst row wins.
   function mergeBeaches(features) {
-    const byKey = new Map();
+    const byKey = new Map(), polluted = (a) => a.classification === 'Closed' && a.reasondescription !== 'Other';
     for (const f of features) {
-      const a = f.attributes || {};
+      const a = {};
+      for (const [k, v] of Object.entries(f.attributes || {})) a[k.split('.').pop()] = v;   // names arrive as GISDB.sde.vBeachStatus.beachname
       const lon = Number(a.Midx), lat = Number(a.Midy);
-      if (!a.BEACHNAME || !isFinite(lat) || !isFinite(lon)) continue;
-      const key = a.BEACHNAME + '|' + lat.toFixed(6) + '|' + lon.toFixed(6);
+      if (!a.beachname || !isFinite(lat) || !isFinite(lon)) continue;
+      const key = a.beachname + '|' + lat.toFixed(6) + '|' + lon.toFixed(6);
       const kind = kindOf(a);
-      const species = String(a.PopupClosedFor || '').split(',').map((s) => s.trim()).filter((s) => s && !/^scallops?$/i.test(s));
+      const species = String(a.allspeciedescriptions || '').split(',').map((s) => s.trim()).filter((s) => s && !/^(scallops?|none)$/i.test(s));
       let b = byKey.get(key);
       if (!b) {
-        b = { key, raw: a.BEACHNAME, name: titleCase(a.BEACHNAME), county: a.COUNTYNAME, lat, lon, kind,
-          status: a.DOHDFWStatus, popupStatus: a.PopupStatus || '', species: new Set(), clam: null, oyster: null };
+        b = { key, raw: a.beachname, name: titleCase(a.beachname), county: a.countyname, lat, lon, kind,
+          status: statusOf(a), polluted: polluted(a), species: new Set(), clam: null, oyster: null };
         byKey.set(key, b);
       } else if (RANK[kind] > RANK[b.kind]) {
-        b.kind = kind; b.status = a.DOHDFWStatus; b.popupStatus = a.PopupStatus || '';
+        b.kind = kind; b.status = statusOf(a); b.polluted = polluted(a);
       }
       species.forEach((s) => b.species.add(s));
+      // For the razor beaches: when DOH last refreshed the record, its comment, and whether any stretch exempts razor clams
+      b.updated = Math.max(b.updated || 0, a.updated || 0);
+      b.comment = b.comment || a.beachcomment || '';
+      b.exemptsRazors = b.exemptsRazors || /excluding razor/i.test(a.allspeciedescriptions || '');
       const c = parseSeason(a.Cseason), o = parseSeason(a.Oseason);
       if (c && !b.clam) b.clam = c;
       if (o && !b.oyster) b.oyster = o;
@@ -312,36 +335,30 @@
   }
 
   function beachPopup(b) {
-    const color = { open: '#13977f', cond: '#13977f', season: 'inherit', tox: '#d6363c' }[b.kind];
     const apple = 'https://maps.apple.com/?ll=' + b.lat.toFixed(5) + ',' + b.lon.toFixed(5) + '&q=' + encodeURIComponent(b.name);
-    const clamLine = b.clam ? '<div>' + esc(b.clam.what || 'Season') + ': ' + esc(b.clam.rule) + '</div>' : '';
-    const oysterLine = b.oysterRule ? '<div>Oysters: ' + esc(b.oysterRule) + '</div>' : '';
-    return '<div class="pt">' + esc(b.name) + '</div>' +
-      '<div class="pm">' + esc(b.county) + ' County · ' + b.miles.toFixed(0) + ' mi from Seattle</div>' +
-      '<div class="ps" style="color:' + color + '">' + esc(statusLabel(b)) + '</div>' +
-      (b.species.length ? '<div>Closed for ' + esc(b.species.join(', ').toLowerCase()) + '</div>' : '') +
-      (b.kind === 'open' || b.kind === 'cond' ? clamLine + oysterLine : '') +
-      '<div class="pl"><a href="' + apple + '" target="_blank" rel="noopener">Directions</a>' +
-      '<a href="' + DOH_MAP + '" target="_blank" rel="noopener">DOH map</a></div>';
+    const going = b.kind === 'open' || b.kind === 'cond';
+    return specimen(place(b.lat, b.lon), b.county + ' Co.', b.name, [statusLabel(b), b.species.length ? 'Closed for ' + b.species.join(', ') : '',
+      going && b.clam ? (b.clam.what || 'Season') + ': ' + b.clam.rule : '', going && b.oysterRule ? 'Oysters: ' + b.oysterRule : '',
+      b.miles.toFixed(0) + ' mi from Seattle'], [link(apple, 'Directions'), link(DOH_MAP, 'DOH map')], '<i class="pin ' + b.kind + '"></i>');
   }
 
   async function loadBeaches() {
     const errBox = $('beach-error');
     errBox.hidden = true;
-    $('beach-updated').textContent = '';
     const params = new URLSearchParams({
       where: '1=1',
-      outFields: 'BEACHNAME,COUNTYNAME,DOHDFWStatus,DFWOpen,PopupStatus,PopupClosedFor,Cseason,Oseason,Midx,Midy',
+      outFields: ['beachname', 'countyname', 'finalstatus', 'allspeciedescriptions', 'classification', 'reasondescription', 'beachcomment', 'updated'].map((f) => 'GISDB.sde.vBeachStatus.' + f)
+        .concat(['DFWOpen', 'Cseason', 'Oseason', 'Midx', 'Midy'].map((f) => 'GISDB.SDE.ShellfishBeaches.' + f)).join(','),
       returnGeometry: 'false',
       f: 'json'
     });
-    const meta = getJSON(BEACH_LAYER + '?f=json').catch(() => null);
     try {
       const data = await getJSON(BEACH_LAYER + '/query?' + params.toString());
       if (data.error) throw new Error(data.error.message || 'ArcGIS error');
       if (!Array.isArray(data.features)) throw new Error('unexpected response');
-      const fetched = new Date();
-      const beaches = mergeBeaches(data.features).filter((b) => {
+      const all = mergeBeaches(data.features);
+      if (!all.length) throw new Error('no beaches returned');
+      const beaches = all.filter((b) => {
         const id = RAZOR_IDS[b.raw];
         if (id) { razorDoh.set(id, b); return false; }   // razor beaches live in the Razors view
         return true;
@@ -349,67 +366,166 @@
 
       groups.clams.clearLayers();
       markersByKey.clear();
-      beachLayer = L.layerGroup().addTo(groups.clams);
       const order = ['season', 'tox', 'cond', 'open'];   // open drawn last = on top
       beaches.slice().sort((x, y) => order.indexOf(x.kind) - order.indexOf(y.kind)).forEach((b) => {
-        const m = L.circleMarker([b.lat, b.lon], Object.assign({ pane: 'beaches', _kind: b.kind }, markerStyle(b.kind)))
-          .bindPopup(() => beachPopup(b));
-        m.addTo(beachLayer);
+        const m = L.marker([b.lat, b.lon], { pane: 'beaches', icon: beachIcon(b.kind), zIndexOffset: order.indexOf(b.kind) * 1000,
+          title: b.name + ': ' + statusLabel(b).toLowerCase(), keyboard: b.kind === 'open' || b.kind === 'cond' })
+          .on('click', () => pickBeach(b));
+        m.addTo(groups.clams);
         markersByKey.set(b.key, m);
       });
 
       const open = beaches.filter((b) => b.kind === 'open' || b.kind === 'cond').sort((x, y) => x.miles - y.miles);
-      renderBeachList(open);
+      await showAreas(beaches);
 
       const nCond = open.filter((b) => b.kind === 'cond').length;
-      const when = fetched.toLocaleString('en-US', { timeZone: TZ, weekday: 'short', hour: 'numeric', minute: '2-digit' });
-      let line = open.length - nCond + ' open' + (nCond ? ', ' + nCond + ' conditional' : '') + ' · updated ' + when;
-      const m = await meta;
-      const edited = m && m.editingInfo && (m.editingInfo.dataLastEditDate || m.editingInfo.lastEditDate);
-      if (edited) line += ' · source last changed ' + new Date(edited).toLocaleDateString('en-US', { timeZone: TZ, month: 'short', day: 'numeric' });
-      $('beach-updated').textContent = line;
+      const near = open[0], updated = Math.max(...all.map((b) => b.updated));
+      const on = new Date(updated).toLocaleDateString('en-US', { timeZone: TZ, month: 'short', day: 'numeric' });
+      const old = Date.now() - updated > 3 * 864e5;   // normally refreshed every day
+      $('clam-now').innerHTML = fact('Open Now', open.length ? (open.length - nCond) + ' beaches' : 'None', near && 'Closest to Seattle: <button type="button" class="go">' + esc(near.name) + '</button>, ' + near.miles.toFixed(0) + ' miles.',
+        nCond && nCond + ' more ' + (nCond > 1 ? 'are' : 'is') + ' conditional, and can close after heavy rain.',
+        old ? notice('The state’s data was last updated ' + on + ', so this may be out of date.') : 'State data from ' + on + '.');
+      if (near) $('clam-now').querySelector('.go').addEventListener('click', () => { showMap(); pickBeach(near); });
     } catch (e) {
-      showError(errBox, 'Beach status didn\'t load (' + e.message + '). Use the DOH map below.', loadBeaches);
+      showError(errBox, 'Beach status didn\'t load (' + e.message + '). Use the state safety map instead.', loadBeaches);
+      $('clam-now').innerHTML = fact('Open Now', 'Not available');
     }
   }
 
-  function renderBeachList(open) {
-    const list = $('beach-list');
-    list.innerHTML = '';
-    if (!open.length) {
-      list.innerHTML = '<li class="small muted">No open beaches right now.</li>';
-      return;
+  /* ---------- areas: the flat map chooses one, the drawing shows it close up ---------- */
+  // Neighbors share the same corner points, so their edges meet in one line. Vashon is a hole in Seattle & Kitsap.
+  // Drawn by eye through mid-channel. tide: the NOAA station that stands for the area. tag: where the name sits on the map.
+  const P = { nw: [-123.3, 49.02], ne: [-122.2, 49.02], sjW: [-123.3, 48.3], admW: [-122.98, 48.3], admE: [-122.2, 48.41],
+    hoodNW: [-123.25, 47.97], sqW: [-122.98, 47.97], sqE: [-122.7, 47.97], foul: [-122.54, 47.93], kingN: [-122.2, 47.9],
+    hoodSW: [-123.25, 47.33], ssE: [-122.885, 47.345], ssN: [-122.8, 47.42], gig: [-122.6, 47.4], narrows: [-122.6, 47.23] };
+  const HOOD_EAST = [[-122.56, 47.83], [-122.66, 47.76], [-122.76, 47.68], [-122.8, 47.6]];
+  const VASHON = [[-122.485, 47.525], [-122.43, 47.525], [-122.395, 47.44], [-122.355, 47.405], [-122.355, 47.37], [-122.43, 47.329], [-122.535, 47.329], [-122.531, 47.41], [-122.515, 47.46]];
+  const AREAS = [
+    { id: 'vashon', tide: ['9446254', 'Burton, on Vashon', 47.4, -122.46], name: 'Vashon & Maury', short: 'Vashon', ring: VASHON, tag: [47.42, -122.09] },
+    { id: 'south-sound', tide: ['9446583', 'McMicken Island, in Case Inlet', 47.25, -122.86, 'The far ends of the inlets run later.'], name: 'South Sound', ring: [P.hoodSW, P.ssE, P.ssN, P.gig, P.narrows, [-122.6, 47.03], [-123.25, 47.03]], tag: [47.09, -122.93] },
+    { id: 'hood-canal', tide: ['9445293', 'Pleasant Harbor', 47.67, -122.91], name: 'Hood Canal', ring: [P.hoodNW, P.sqW, P.sqE, P.foul, ...HOOD_EAST, P.ssN, P.ssE, P.hoodSW], tag: [47.62, -123.06] },
+    { id: 'central', tide: ['9447130', 'Seattle', 47.6, -122.34, 'Dyes and Sinclair inlets run a little later.'], name: 'Seattle & Kitsap', label: 'Seattle', ring: [P.foul, P.kingN, [-122.2, 47.23], P.narrows, P.gig, P.ssN, ...HOOD_EAST.slice().reverse()], hole: VASHON, tag: [47.66, -122.25] },
+    { id: 'whidbey', tide: ['9444900', 'Port Townsend', 48.11, -122.76, 'Everett and the east side of Whidbey run later.'], name: 'Whidbey & Port Townsend', label: 'Whidbey', ring: [P.admW, P.admE, P.kingN, P.foul, P.sqE, P.sqW], tag: [48.17, -122.24] },
+    { id: 'san-juans', tide: ['9449880', 'Friday Harbor', 48.55, -123.01, 'Birch Bay and Bellingham can differ.'], name: 'San Juans & North', label: 'San Juans', ring: [P.nw, P.ne, P.admE, P.admW, P.sjW], tag: [48.86, -123.06] },
+    { id: 'coast', tide: ['9440747', 'Nahcotta, in Willapa Bay', 46.5, -124.02, 'Beaches on the Strait and the open coast are on different times.'], name: 'Coast & Strait' }   // everything else
+  ];
+  const START = 'vashon', IDLE = { weight: 1.2, opacity: 0.75, fillOpacity: 0 }, CHOSEN = { weight: 2.5, opacity: 1, fillOpacity: 0.3 };
+  let scenes = {}, picked = null, moving = false;   // moving: gliding to another area
+  function within(ring, x, y) {
+    let on = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [ax, ay] = ring[i], [bx, by] = ring[j];
+      if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) on = !on;
     }
-    const CAP = 12;
-    open.forEach((b, i) => {
-      const li = document.createElement('li');
-      if (i >= CAP) li.hidden = true;
-      const sub = [
-        b.county,
-        b.kind === 'cond' ? 'conditionally open' : '',
-        b.species.length ? 'no ' + b.species.join(', ').toLowerCase() : '',
-        b.oysterRule ? 'oysters ' + shortRule(b.oysterRule).toLowerCase() : ''
-      ].filter(Boolean).join(' · ');
-      li.innerHTML = '<div class="row"><i class="key ' + (b.kind === 'open' ? 'k-open' : 'k-cond') + '"></i>' +
-        '<span class="main"><b>' + esc(b.name) + '</b><small>' + esc(sub) + '</small></span>' +
-        '<span class="side">' + b.miles.toFixed(0) + ' mi</span></div>';
-      li.addEventListener('click', () => {
-        showMap();
-        map.setView([b.lat, b.lon], 13);
-        const mk = markersByKey.get(b.key);
-        if (mk) setTimeout(() => mk.openPopup(), 300);
-      });
-      list.appendChild(li);
-    });
-    if (open.length > CAP) {
-      const li = document.createElement('li');
-      li.innerHTML = '<button type="button" class="more">Show all ' + open.length + '</button>';
-      li.querySelector('button').addEventListener('click', () => {
-        list.querySelectorAll('li[hidden]').forEach((x) => { x.hidden = false; });
-        li.remove();
-      });
-      list.appendChild(li);
+    return on;
+  }
+  const goes = (b) => b.kind === 'open' || b.kind === 'cond';
+
+  async function showAreas(beaches) {
+    scenes = await getJSON('data/scenes.json').catch(() => ({}));   // without the drawings the map and lists still work
+    for (const a of AREAS) { a.beaches = []; if (a.frame) { a.frame.remove(); a.sign.remove(); } }
+    for (const b of beaches) {
+      b.area = AREAS.find((a) => !a.ring || within(a.ring, b.lon, b.lat));
+      b.area.beaches.push(b);
     }
+    $('areas').replaceChildren(...AREAS.map((a) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.innerHTML = esc(a.short || a.name) + ' <i>' + a.beaches.filter(goes).length + '</i>';
+      btn.setAttribute('aria-label', a.name + ', ' + a.beaches.filter(goes).length + ' open');
+      btn.addEventListener('click', () => pickArea(a));
+      a.button = btn;
+      if (a.ring) {
+        const flip = (ring) => ring.map(([x, y]) => [y, x]);
+        a.frame = L.polygon(a.hole ? [flip(a.ring), flip(a.hole)] : flip(a.ring), Object.assign({ className: 'frame', color: INK, fillColor: GOLD }, IDLE)).on('click', () => pickArea(a)).addTo(groups.clams);
+        a.sign = L.marker(a.tag, { icon: L.divIcon({ className: 'area-tag', html: '<span>' + esc(a.label || a.short || a.name) + '</span>', iconSize: [0, 0] }), keyboard: false, zIndexOffset: 5000 }).on('click', () => pickArea(a)).addTo(groups.clams);
+      }
+      return btn;
+    }));
+    const again = picked && beaches.find((b) => b.key === picked.key);   // a refresh keeps your place
+    pickArea(again ? again.area : area || AREAS.find((a) => a.id === START), again);
+  }
+
+  // The map holds still while you choose, so you keep your bearings. It only moves, slowly, when the area is out of view.
+  const extent = (list) => L.latLngBounds(list.map((b) => [b.lat, b.lon]));
+  function frameArea(first) {
+    if (!area.beaches.length || (!first && !moving && map.getBounds().contains(extent(area.beaches)))) return;
+    const to = area.ring ? extent(AREAS.filter((a) => a.ring).flatMap((a) => a.beaches)) : extent(area.beaches), o = { padding: [12, 12] };
+    if (first || matchMedia('(prefers-reduced-motion: reduce)').matches) map.fitBounds(to, { ...o, animate: false });
+    else { moving = true; map.once('moveend', () => { moving = false; }); map.flyToBounds(to, { ...o, duration: 1.6, easeLinearity: 0.2 }); }
+  }
+
+  function pickArea(a, beach) {
+    const first = !area;
+    area = a;
+    for (const x of AREAS) {
+      x.button.setAttribute('aria-pressed', x === a);
+      if (x.frame) { x.frame.setStyle(x === a ? CHOSEN : IDLE); const t = x.sign.getElement(); if (t) t.classList.toggle('on', x === a); }
+    }
+    if (a.frame) a.frame.bringToFront();
+    a.keys = new Set(a.beaches.map((x) => x.key));
+    const open = a.beaches.filter(goes).sort((x, y) => x.miles - y.miles), tox = a.beaches.filter((b) => b.kind === 'tox').length;
+    $('area-name').textContent = a.name;
+    $('area-count').textContent = open.length + ' open' + (tox ? ', ' + tox + ' closed for health' : '');
+    drawScene(a);
+    if (open.length) {
+      $('beach-table').replaceChildren(table(['Beach', 'Miles'], open.map((b) => ({
+        open: true, key: b.key,
+        cells: [{
+          name: b.name,
+          sub: [b.kind === 'cond' ? 'Conditionally open' : '', b.species.length ? 'No ' + b.species.join(', ').toLowerCase() : '',
+            b.oysterRule ? 'Oysters ' + shortRule(b.oysterRule).toLowerCase() : ''].filter(Boolean).join('. '),
+          go: () => pickBeach(b)
+        }, b.miles.toFixed(0)]
+      })), { cap: 8, num: [1] }));
+    } else $('beach-table').innerHTML = '<p>Nothing is open to dig here right now.' + (tox ? ' ' + tox + ' beaches are closed by the Department of Health.' : '') + '</p>';
+    loadTides();
+    if (view === 'clams') frameArea(first);
+    const front = a.spots.filter((s) => goes(s.b) && !s.hidden).sort((p, q) => q.y - p.y)[0];   // start with the open beach nearest the viewer
+    pickBeach(beach || (front ? front.b : open[0]) || null);
+  }
+
+  // Marks the same beach in the drawing, the list and the map, and fills in its label.
+  function pickBeach(b) {
+    if (b && b.area !== area) return pickArea(b.area, b);
+    picked = b;
+    $('beach-card').hidden = !b;
+    if (b) $('beach-card').innerHTML = beachPopup(b);
+    for (const s of area.spots) s.btn.setAttribute('aria-pressed', s.b === b);
+    for (const tr of $('beach-table').querySelectorAll('tbody tr')) { const on = !!b && tr.dataset.key === b.key; tr.classList.toggle('on', on); if (on) tr.hidden = false; }
+    for (const [key, m] of markersByKey) { const el = m.getElement(); if (el) { el.classList.toggle('on', !!b && key === b.key); el.classList.toggle('away', !area.keys.has(key)); } }
+    if (b && view === 'clams' && !moving && !map.getBounds().contains([b.lat, b.lon])) map.panTo([b.lat, b.lon], { duration: 0.8 });
+  }
+
+  function drawScene(a) {
+    const p = scenes[a.id];
+    a.spots = [];
+    $('pins').replaceChildren();
+    $('art').hidden = !p;
+    $('art-none').hidden = !!p;
+    $('art-key').hidden = !p;
+    if (!p) return;
+    const img = $('art-img');
+    img.width = p.width; img.height = p.height;
+    img.src = 'images/scenes/' + a.id + '.webp';
+    img.alt = 'Drawing of ' + a.name + ' seen from the southeast';
+    const world = 256 * 2 ** p.zoom, N = Math.sqrt(p.seen.length);
+    for (const b of a.beaches) {
+      if (b.kind === 'season') continue;
+      const s = Math.sin(b.lat * Math.PI / 180), gx = (b.lon + 180) / 360 * world - p.x0, gy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * world - p.y0;
+      const seen = gx < 0 || gy < 0 || gx >= p.boxW || gy >= p.boxH ? '2' : p.seen[Math.floor(gy / p.boxH * N) * N + Math.floor(gx / p.boxW * N)];
+      if (seen === '2') continue;   // just outside the drawing: still in the list and on the map
+      const [x, y] = [0, 1].map((i) => p.origin[i] + gx * p.perX[i] + gy * p.perY[i]), btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'spot ' + b.kind + (seen === '0' ? ' behind' : ''); btn.title = b.name + (seen === '0' ? ' (behind the hill)' : '');
+      btn.setAttribute('aria-label', b.name + ', ' + statusLabel(b).toLowerCase());
+      btn.style.left = x * 100 + '%'; btn.style.top = y * 100 + '%';
+      btn.addEventListener('click', () => pickBeach(b));
+      $('pins').append(btn);
+      a.spots.push({ b, btn, y, hidden: seen === '0' });
+    }
+    const has = { open: 1, cond: 0, tox: 0, behind: 0 };   // only what this drawing shows
+    for (const s of a.spots) { has[s.b.kind] = 1; if (s.hidden) has.behind = 1; }
+    for (const el of $('art-key').children) el.hidden = !has[el.dataset.kind];
   }
 
   /* ---------- razor clams ---------- */
@@ -437,28 +553,52 @@
     return { kind: 'none', label: 'No digs', sub: today > last ? 'Schedule ended. Check WDFW' : (beach.note || 'None scheduled') };
   }
 
-  function razorStyle(kind) {
-    const c = COLORS.clam;
-    switch (kind) {
-      case 'today': return { color: c, weight: 7, opacity: 1, dashArray: null, lineCap: 'round' };
-      case 'upcoming': return { color: c, weight: 6, opacity: 0.95, dashArray: '2 9', lineCap: 'round' };
-      case 'tentative': return { color: c, weight: 5, opacity: 0.5, dashArray: '2 9', lineCap: 'round' };
-      case 'closed': return { color: COLORS.tox, weight: 5, opacity: 0.8, dashArray: null, lineCap: 'round' };
-      default: return { color: COLORS.closed, weight: 5, opacity: 0.8, dashArray: null, lineCap: 'round' };
+  // Beaches are drawn as ruled bars: a black casing, then what sits inside it says the status.
+  // The shoreline data wanders round jetties and into bays; the seaward edge is all a bar needs.
+  function seaward(latlngs) {
+    const west = new Map();
+    for (const p of latlngs) { const k = Math.round(p[0] / 0.012); if (!west.has(k) || p[1] < west.get(k)[1]) west.set(k, p); }
+    let pts = [...west.values()].sort((p, q) => p[0] - q[0]);
+    for (let pass = 0; pass < 3 && pts.length > 4; pass++) {   // drop points well inland of the beach's straight run
+      const n = pts.length, my = pts.reduce((a, p) => a + p[0], 0) / n, mx = pts.reduce((a, p) => a + p[1], 0) / n;
+      const k = pts.reduce((a, p) => a + (p[0] - my) * (p[1] - mx), 0) / pts.reduce((a, p) => a + (p[0] - my) ** 2, 0);
+      pts = pts.filter((p) => p[1] - (mx + k * (p[0] - my)) < 0.01);
     }
+    return pts;
+  }
+  function razorBar(latlngs, kind) {
+    const line = (o) => L.polyline(latlngs, Object.assign({ pane: 'beaches', smoothFactor: 4, interactive: false, lineCap: 'butt', lineJoin: 'round' }, o));
+    const casing = (w, c, fill) => [line({ color: INK, weight: w }), line({ color: fill || PAPER, weight: w - 3.5 })].concat(c || []);
+    const parts = {
+      today: () => casing(13, line({ color: INK, weight: 3 }), GOLD),
+      upcoming: () => casing(11, line({ color: INK, weight: 4, dashArray: '7 5' }), GOLD),
+      tentative: () => casing(11, line({ color: INK, weight: 4, dashArray: '2 6' })),
+      closed: () => casing(11, line({ color: INK, weight: 8, dashArray: '2 4' }), CORAL),
+      none: () => casing(7)
+    }[kind]();
+    return { parts, hit: L.polyline(latlngs, { pane: 'beaches', weight: 26, opacity: 0 }) };
   }
 
-  function razorPopup(b, st) {
-    const doh = razorDoh.get(b.id);
-    const color = { today: '#13977f', upcoming: '#13977f', tentative: 'inherit', closed: '#d6363c', none: 'inherit' }[st.kind];
-    const sp = doh && doh.species.length ? doh.species.join(', ').toLowerCase() : '';
-    return '<div class="pt">' + esc(b.name) + '</div>' +
-      '<div class="pm">Razor clam beach</div>' +
-      '<div class="ps" style="color:' + color + '">' + esc(st.kind === 'upcoming' ? 'Next dig ' + dayName(st.dig.date) : st.label) + '</div>' +
-      (st.sub ? '<div>' + esc(st.kind === 'upcoming' ? digLabel(st.dig) : st.sub) + '</div>' : '') +
-      (doh ? '<div class="pm" style="margin-top:6px">DOH map: ' + esc(String(doh.status || '').toLowerCase()) + (sp ? ' for ' + esc(sp) : '') + '</div>' : '') +
-      '<div class="pl"><a href="' + RAZOR_PAGE + '" target="_blank" rel="noopener">WDFW digs</a>' +
-      '<a href="' + DOH_MAP + '" target="_blank" rel="noopener">DOH map</a></div>';
+  // WDFW announces a dig only after DOH's toxin tests on razor clams pass. DOH can still close a beach afterwards,
+  // so if its record is newer than the announcement and doesn't exempt razor clams, say so.
+  function razorHealth(st, doh, announced) {
+    const approved = st.dig && st.dig.status === 'approved', out = [];
+    if (approved) out.push('Toxin tests passed, WDFW ' + fmtYMD(announced));
+    if (!doh) return out;
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(doh.updated));
+    if (approved && !doh.exemptsRazors && /closed/i.test(doh.status) && day > announced) out.push('But DOH lists it closed as of ' + fmtYMD(day) + '. Check before you go');
+    if (st.dig) {
+      // DOH's standing advice for these beaches; only the open-data copy carries it, so it's written here (read Dec 2026)
+      const most = 15, avoid = /Avoid harvesting[^.]*/i.exec(doh.comment);
+      if (avoid) out.push(avoid[0]);
+      out.push('DOH advises eating no more than ' + most + ' a month');
+    }
+    return out;
+  }
+
+  function razorPopup(b, st, announced) {
+    return specimen(place(b.label[0], b.label[1]), 'Siliqua patula', b.name, [st.kind === 'upcoming' ? 'Next dig ' + dayName(st.dig.date) : st.label,
+      st.kind === 'upcoming' ? digLabel(st.dig) : st.sub, ...razorHealth(st, razorDoh.get(b.id), announced)], [link(RAZOR_PAGE, 'WDFW digs'), link(DOH_MAP, 'DOH map')]);
   }
 
   async function loadRazors() {
@@ -477,11 +617,12 @@
         const b = byId.get(f.properties.id);
         if (!b) continue;
         const st = statuses.get(b.id);
-        const latlngs = f.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
-        // Dark casing under the coloured line so it reads over both basemaps.
-        L.polyline(latlngs, { pane: 'beaches', color: COLORS.navy, weight: razorStyle(st.kind).weight + 3, opacity: 0.55, lineCap: 'round', interactive: false }).addTo(groups.razors);
-        const line = L.polyline(latlngs, Object.assign({ pane: 'beaches' }, razorStyle(st.kind))).bindPopup(() => razorPopup(b, st)).addTo(groups.razors);
-        L.tooltip({ permanent: true, direction: 'right', offset: [12, 0], className: 'area-label razor' + (st.kind === 'today' ? ' open' : ''), interactive: false })
+        const latlngs = seaward(f.geometry.coordinates.map(([lon, lat]) => [lat, lon]));
+        const bar = razorBar(latlngs, st.kind);
+        bar.parts.forEach((p) => p.addTo(groups.razors));
+        bar.hit.options.attribution = 'Beaches: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+        const line = bar.hit.bindPopup(() => razorPopup(b, st, cfg.announced), POPUP).addTo(groups.razors);
+        L.tooltip({ permanent: true, opacity: 1, direction: 'right', offset: [12, 0], className: 'tag' + (st.kind === 'closed' || st.kind === 'none' ? ' shut' : ''), interactive: false })
           .setLatLng(b.label).setContent(esc(b.name)).addTo(groups.razors);
         razorLines.set(b.id, line);
         bb.extend(line.getBounds());
@@ -489,89 +630,173 @@
       bounds.razors = bb.isValid() ? bb.pad(0.15) : null;
       if (view === 'razors' && bounds.razors) map.fitBounds(bounds.razors);
 
-      const nToday = [...statuses.values()].filter((s) => s.kind === 'today').length;
-      $('razor-sub').textContent = nToday ? nToday + ' digging today' : 'Coast';
+      const word = { today: 'today', upcoming: 'approved', tentative: 'tentative', closed: 'closed', none: st0 };
+      function st0(st) { return st.label.toLowerCase(); }
+      $('razor-table').replaceChildren(table(['Beach', 'Dig', 'Next'], cfg.beaches.map((b) => {
+        const st = statuses.get(b.id), w = word[st.kind];
+        return {
+          open: st.kind !== 'closed' && st.kind !== 'none',
+          cells: [{
+            name: b.name,
+            sub: st.dig ? digLabel(st.dig) : st.sub,
+            go: () => {
+              const line = razorLines.get(b.id);
+              if (!line) return;
+              showMap();
+              map.fitBounds(line.getBounds(), { padding: [30, 30], maxZoom: 11 });
+              setTimeout(() => line.openPopup(), 300);
+            }
+          }, typeof w === 'function' ? w(st) : w, st.dig ? dayName(st.dig.date) : '']
+        };
+      })));
 
-      const list = $('razor-list');
-      list.innerHTML = '';
-      for (const b of cfg.beaches) {
-        const st = statuses.get(b.id);
-        const li = document.createElement('li');
-        const cls = st.kind === 'today' ? 'st-clam' : st.kind === 'closed' ? 'st-tox' : 'st-closed';
-        const key = { today: 'k-razor', upcoming: 'k-razor-next', tentative: 'k-razor-next', closed: 'k-razor-tox' }[st.kind] || 'k-razor-off';
-        li.innerHTML = '<div class="row"><i class="key ' + key + '"></i>' +
-          '<span class="main"><b>' + esc(b.name) + '</b><small>' + esc(st.sub) + '</small></span>' +
-          '<span class="side"><span class="' + cls + '">' + esc(st.label) + '</span></span></div>';
-        li.addEventListener('click', () => {
-          const line = razorLines.get(b.id);
-          if (!line) return;
-          showMap();
-          map.fitBounds(line.getBounds(), { padding: [30, 30], maxZoom: 11 });
-          setTimeout(() => line.openPopup(), 300);
-        });
-        list.appendChild(li);
-      }
-
-      // Calendar: next few digs; tentative ones muted.
-      const upcoming = cfg.digs.filter((d) => d.date >= today).slice(0, 8);
       const names = (ids) => ids.map((id) => (byId.get(id) || { name: id }).name).join(', ');
-      $('razor-cal').innerHTML = upcoming.length
-        ? upcoming.map((d) => '<li class="dig' + (d.status === 'tentative' ? ' tent' : '') + '"><span class="when"><b>' + esc(dayName(d.date)) + '</b>' +
-            esc(digLabel(d)) + '</span><span class="where">' + esc(names(d.beaches)) + (d.status === 'tentative' ? '<small>tentative</small>' : '') + '</span></li>').join('')
-        : '<li class="small muted">No digs listed. Check WDFW for new dates.</li>';
+      const ahead = cfg.digs.filter((d) => d.date >= today);
+      if (ahead.length) {
+        const NEXT = 4, low = (d) => fmtClock(...d.low.split(':').map(Number));
+        $('razor-cal').replaceChildren(cards(ahead.slice(0, NEXT).map((d) => {
+          const ok = d.status === 'approved';
+          return { solid: ok, day: d.date === today ? 'Today' : dayName(d.date), big: feet(d.ft) + ' ft', label: low(d) + ' low', text: names(d.beaches) + (ok ? '' : '. Tentative.') };
+        })));
+        DigCalendar.draw($('razor-months'), { digs: ahead, skip: NEXT, today, clock: low,
+          beaches: cfg.beaches.filter((b) => b.toxin || ahead.some((d) => d.beaches.includes(b.id)))   // a toxin closure can lift mid-season, so that beach keeps its spot
+            .sort((p, q) => q.label[0] - p.label[0]),
+          describe: (d) => dayName(d.date) + ': ' + names(d.beaches) + '. Low at ' + low(d) + ', ' + feet(d.ft) + ' ft. ' + (d.status === 'approved' ? 'Approved.' : 'Tentative.'),
+          why: (d) => (d.status === 'approved' ? 'Toxin tests passed.' : 'Waiting on toxin tests, usually settled a week or less before the dig.') + ' ' +
+            link(TOXIN_PAGE, 'Toxin levels by beach') + ' ' + link(RAZOR_PAGE, 'WDFW announcement') });
+      } else {
+        $('razor-cal').innerHTML = '<p>No digs listed. Check WDFW for new dates.</p>';
+        $('razor-months').hidden = true;
+      }
       // The schedule refreshes daily. If that has stopped, say so rather than pass old dates off as current.
       const stale = !cfg.checked || Date.parse(today) - Date.parse(cfg.checked) > 3 * 864e5;
+      const digging = cfg.beaches.filter((b) => statuses.get(b.id).kind === 'today').map((b) => b.name), coming = ahead.find((d) => d.date > today && d.status === 'approved'), maybe = ahead.find((d) => d.date > today);
+      const toxin = cfg.beaches.filter((b) => statuses.get(b.id).kind === 'closed'), now = ahead.find((d) => d.date === today && d.status === 'approved') || coming || maybe, then = coming || maybe;
+      $('razor-info').innerHTML =
+        fact('Dig Today', digging.length ? listing(digging) : 'No beaches', now && now.date === today && 'Low tide ' + digLabel({ low: now.low, ft: now.ft }).replace(' low', '') + '.',
+          ...toxin.map((b) => notice(b.name + ' is closed' + (b.note ? ': ' + b.note.replace(/^Postponed: /, '').replace(/\.$/, '') : '') + '.'))) +
+        (then ? fact('Next Dig', dayName(then.date), esc(names(then.beaches).replace(/, ([^,]*)$/, ' and $1')) + (then.status === 'approved' ? ', approved.' : ', still tentative.')) : fact('Next Dig', 'Not announced')) +
+        checks([RAZOR_PAGE, 'WDFW razor digs', 'approved days and beaches'], [DOH_MAP, 'State safety map', 'toxin closures']);
       const note = $('razor-note');
       note.textContent = (stale ? 'This schedule may be out of date. Check WDFW before you go. ' : '') + cfg.hours +
-        ' Schedule from WDFW, ' + fmtYMD(cfg.announced) + (cfg.checked ? ', last checked ' + fmtYMD(cfg.checked) : '') +
-        '. Tentative dates need toxin approval about a week ahead. ';
-      const link = document.createElement('a');
-      link.href = RAZOR_PAGE; link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'See WDFW’s schedule';
-      note.append(link);
+        ($('razor-months').hidden ? ' Tentative dates need toxin approval about a week ahead.' : '') + (cfg.checked ? ' Schedule checked ' + fmtYMD(cfg.checked) + '. ' : ' ');
+      note.insertAdjacentHTML('beforeend', link(RAZOR_PAGE, 'See WDFW’s schedule'));
     } catch (e) {
       showError(errBox, 'Razor clam digs didn\'t load (' + e.message + ').', loadRazors);
     }
   }
 
   /* ---------- tides ---------- */
-  async function loadTides() {
-    const errBox = $('tides-error');
-    errBox.hidden = true;
-    const strip = $('tide-strip');
-    try {
-      const begin = todayPacific().replace(/-/g, '');
+  // Each area has its own station, so choosing an area changes the chart, the list of lows and the row up top.
+  const tideData = new Map();   // station id -> promise of its highs and lows
+  let tide = null, week = 0;    // tide: what is on show; week: how many screens later
+  function tidesFor(id) {
+    const now = TideChart.wall(new Date()), begin = new Date(now - TideChart.DAY).toISOString().slice(0, 10), key = id + begin;   // yesterday too, so the curve starts at midnight
+    if (!tideData.has(key)) {
       const url = 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&application=shellfish_map' +
-        '&station=9447130&begin_date=' + begin + '&range=336&datum=MLLW&time_zone=lst_ldt&interval=hilo&units=english&format=json';
-      const data = await getJSON(url);
-      if (data.error) throw new Error(data.error.message || 'NOAA error');
-      const lows = (data.predictions || []).filter((p) => p.type === 'L');
-      if (!lows.length) throw new Error('no predictions returned');
-      strip.innerHTML = '';
-      let lastDay = '';
-      for (const p of lows) {
-        const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(p.t);
-        if (!m) continue;
-        const y = +m[1], mo = +m[2], d = +m[3], hh = +m[4], mm = +m[5];
-        const dow = DAYS[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()];
-        const v = parseFloat(p.v);
-        const dayKey = mo + '/' + d;
-        const newDay = dayKey !== lastDay;
-        lastDay = dayKey;
-        const div = document.createElement('div');
-        div.className = 'tide' + (v < 0 ? ' minus' : '') + (newDay ? ' day' : '');
-        div.innerHTML = '<div class="d">' + (newDay ? '<b>' + dow + '</b>' + dayKey : '<b>&nbsp;</b>&nbsp;') + '</div>' +
-          '<div class="t">' + fmtClock(hh, mm) + '</div>' +
-          '<div class="h">' + (v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '</div>';
-        div.title = (v < 0 ? 'Minus tide: ' : 'Low tide: ') + v.toFixed(2) + ' ft MLLW';
-        strip.appendChild(div);
-      }
+        '&station=' + id + '&begin_date=' + begin.replace(/-/g, '') + '&range=384&datum=MLLW&time_zone=lst_ldt&interval=hilo&units=english&format=json';
+      const got = getJSON(url).then((data) => {
+        if (data.error) throw new Error(data.error.message || 'NOAA error');
+        const pts = (data.predictions || []).map((p) => ({ t: Date.parse(p.t.replace(' ', 'T') + 'Z'), v: parseFloat(p.v), low: p.type === 'L' }));
+        if (!pts.length) throw new Error('no predictions returned');
+        return pts;
+      });
+      got.catch(() => tideData.delete(key));
+      tideData.set(key, got);
+    }
+    return tideData.get(key);
+  }
+  const tDay = (t) => dayName(new Date(t).toISOString().slice(0, 10)), tClock = (t) => { const d = new Date(t); return fmtClock(d.getUTCHours(), d.getUTCMinutes()); };
+
+  function drawTides() {
+    if (!tide) return;
+    const w = $('tide-chart').clientWidth;
+    if (!w) return;   // hidden: drawn when the section opens
+    const days = w < 520 ? 3 : w < 860 ? 5 : 7, screens = Math.floor(14 / days), today = Math.floor(tide.now / TideChart.DAY) * TideChart.DAY;
+    week = Math.min(week, screens - 1);
+    TideChart.draw($('tide-chart'), { pts: tide.pts, from: today + week * days * TideChart.DAY, days, now: tide.now, at: tide.at, day: tDay, clock: tClock, feet,
+      label: 'Tide height at ' + tide.place + ' over ' + days + ' days. The lowest tides are listed below. Arrow keys step through highs and lows.' });
+    $('tide-back').disabled = !week;
+    $('tide-on').disabled = week >= screens - 1;
+  }
+  $('tide-back').addEventListener('click', () => { week--; drawTides(); });
+  $('tide-on').addEventListener('click', () => { week++; drawTides(); });
+  new ResizeObserver(drawTides).observe($('tide-chart'));
+
+  async function loadTides() {
+    const errBox = $('tides-error'), a = area || AREAS.find((x) => x.id === START), [id, place, lat, lon, caveat] = a.tide;
+    errBox.hidden = true;
+    $('tide-title').textContent = 'Tides for ' + a.name;
+    try {
+      const pts = await tidesFor(id);
+      if (a !== (area || a)) return;   // another area was chosen meanwhile
+      const now = TideChart.wall(new Date()), lows = pts.filter((p) => p.low && p.t >= now), minus = lows.filter((p) => p.v <= -0.05);
+      if (!lows.length) throw new Error('no low tides returned');
+      tide = { pts, now, place, at: [lat, lon] };
+      week = 0;
+      drawTides();
+      const best = minus.length ? minus : lows.slice().sort((p, q) => p.v - q.v).slice(0, 4).sort((p, q) => p.t - q.t);
+      $('tide-list').replaceChildren(table([minus.length ? 'Minus Tides' : 'Lowest Tides', 'Low At', 'Height', 'Light'], best.map((p) => ({ open: true,
+        cells: [tDay(p.t), tClock(p.t), feet(p.v) + ' ft', TideChart.dark(p.t, tide.at) ? 'dark' : 'daylight'] })), { cap: 6 }));
+      $('tide-note').innerHTML = 'Get there about an hour before low. Predicted by NOAA for ' + link('https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=' + id, place) + '; nearby beaches can differ.' + (caveat ? ' ' + esc(caveat) : '');
+      const n = minus[0] || lows[0];
+      $('clam-tide').innerHTML = fact(minus[0] ? 'Next Minus Tide' : 'Next Low Tide', tDay(n.t) + ', ' + tClock(n.t), feet(n.v) + ' ft at ' + esc(place) + '.', '<a href="#tides">Tide chart</a>');
     } catch (e) {
-      strip.innerHTML = '';
+      if (a !== (area || a)) return;
+      tide = null;
+      for (const el of ['tide-chart', 'tide-list', 'tide-note']) $(el).textContent = '';
+      $('clam-tide').innerHTML = fact('Next Minus Tide', 'Not available');
       showError(errBox, 'Tides didn\'t load (' + e.message + ').', loadTides);
     }
   }
 
   /* ---------- helpers ---------- */
+  const feet = (v) => (v <= -0.05 ? '−' : '') + Math.abs(v).toFixed(1);
+
+  // A row of cards moved by round arrows. items: [{ solid, day, big, label, text }]
+  function cards(items) {
+    const row = document.createElement('div');
+    row.className = 'cards';
+    row.innerHTML = items.map((c) => '<div class="card' + (c.solid ? ' solid' : '') + '"><div class="top"><span>' + esc(c.day) + '</span><span class="big">' + esc(c.big) + '</span></div><div class="body"><p class="label">' +
+      esc(c.label) + '</p><p>' + esc(c.text) + '</p></div></div>').join('');
+    return row;
+  }
+
+  // rows: [{ open, cells }]. A cell is text, or { name, sub, go } for a name with a small line under it
+  // that jumps to the map when go is given.
+  function table(heads, rows, opt) {
+    const { cap = 99, num = [], more = true } = opt || {};
+    const wrap = document.createElement('div'), t = document.createElement('table');
+    t.innerHTML = '<thead><tr>' + heads.map((h, i) => '<th scope="col"' + (num.includes(i) ? ' class="n"' : '') + '>' + esc(h) + '</th>').join('') + '</tr></thead>';
+    const body = t.createTBody();
+    rows.forEach((r, i) => {
+      const tr = body.insertRow();
+      if (!r.open) tr.className = 'off';
+      if (r.key) tr.dataset.key = r.key;
+      tr.hidden = i >= cap;
+      r.cells.forEach((c, j) => {
+        const td = tr.insertCell();
+        if (num.includes(j)) td.className = 'n';
+        if (typeof c !== 'object') { td.textContent = c; return; }
+        const name = document.createElement(c.go ? 'button' : 'span');
+        name.textContent = c.name;
+        if (c.go) { name.type = 'button'; name.className = 'go'; name.addEventListener('click', c.go); }
+        td.appendChild(name);
+        if (c.sub) { const s = document.createElement('small'); s.textContent = c.sub; td.appendChild(s); }
+      });
+    });
+    wrap.appendChild(t);
+    if (more && rows.length > cap) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'more';
+      btn.textContent = 'Show all ' + rows.length;
+      btn.addEventListener('click', () => { for (const tr of body.rows) tr.hidden = false; btn.remove(); });
+      wrap.appendChild(btn);
+    }
+    return wrap;
+  }
+
   async function getJSON(url) {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 15000);
@@ -611,6 +836,8 @@
     }
   });
 
+  $('clam-check').innerHTML = checks([DOH_MAP, 'State safety map', 'toxin and pollution closures'], ['https://wdfw.wa.gov/places-to-go/shellfish-beaches', 'WDFW beach seasons', 'when each beach is open'],
+    ['tel:18005625632', '1-800-562-5632', 'recorded toxin closures']);
   loadCrab();
   loadBeaches();
   loadTides();

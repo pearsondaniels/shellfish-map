@@ -1,0 +1,174 @@
+/* The engraved map: a Leaflet layer that draws water, relief and shoreline in green ink with watercolor washes, from real elevation and
+   bathymetry (Terrarium tiles, AWS Open Data). System: specimen-archive.
+   Contours are vectors, so they stay crisp when the terrain is scaled up past its finest useful level. */
+(function () {
+  'use strict';
+  const INK = '#2E4A2E', PAPER = '#F5F0E6';
+  const BANDS = [-91, -30, -9];   // 300, 100 and 30 ft
+  const WASH = ['#9CC8CD', '#B2D5D8', '#C6E0DF', '#D9EAE5'], SHUT = '#F3D3C2';   // deepest water first; closed areas
+  const HEIGHTS = [150, 450, 900, 1500, 2100];
+  const T = 256, PAD = 14, SIZE = 512;
+  const FINEST = 10;   // beyond this the source has no real Puget Sound depths, only blocky artifacts, so scale up instead
+  const SRC = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/';
+
+  /* ---------- terrain ---------- */
+  const cache = new Map();
+  function terrain(z, x, y) {
+    const n = 2 ** z;
+    if (y < 0 || y >= n) return Promise.resolve(null);
+    x = ((x % n) + n) % n;
+    const key = z + '/' + x + '/' + y;
+    if (cache.has(key)) return cache.get(key);
+    const load = (attempt) => new Promise((ok, bad) => {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = c.height = T;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(im, 0, 0);
+        const d = g.getImageData(0, 0, T, T).data, out = new Float32Array(T * T);
+        for (let i = 0; i < T * T; i++) out[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
+        ok(out);
+      };
+      im.onerror = () => (attempt < 3 ? setTimeout(() => load(attempt + 1).then(ok, bad), 400 * attempt) : bad(new Error('terrain ' + key)));
+      im.src = SRC + key + '.png' + (attempt > 1 ? '?r=' + attempt : '');
+    });
+    const p = load(1).then((d) => patch(d, z, x, y));
+    p.catch(() => cache.delete(key));
+    cache.set(key, p);
+    if (cache.size > 160) cache.delete(cache.keys().next().value);
+    return p;
+  }
+
+  // Closer than zoom 8 the source has holes in the Strait, filled with exact zeros: borrow those cells from zoom 8.
+  async function patch(d, z, x, y) {
+    if (z <= 8) return d;
+    let holes = 0;
+    for (let i = 0; i < d.length; i++) if (d[i] === 0) holes++;
+    if (holes < 400) return d;
+    const k = 2 ** (z - 8), px = Math.floor(x / k), py = Math.floor(y / k), wide = await terrain(8, px, py), at = (v) => Math.min(T - 1.001, Math.max(0, v));
+    for (let r = 0; r < T; r++) for (let c = 0; c < T; c++) {
+      if (d[r * T + c] !== 0) continue;
+      const X = at(((x - px * k) * T + c + 0.5) / k - 0.5), Y = at(((y - py * k) * T + r + 0.5) / k - 0.5), i = Math.floor(X), j = Math.floor(Y), u = X - i, v = Y - j, q = j * T + i;
+      d[r * T + c] = (wide[q] * (1 - u) + wide[q + 1] * u) * (1 - v) + (wide[q + T] * (1 - u) + wide[q + T + 1] * u) * v;
+    }
+    return d;
+  }
+
+  // The samples under one 512 px map tile, plus a margin so blurring and lines meet across tile edges.
+  async function grid(coords) {
+    const z = Math.min(coords.z, FINEST), n = SIZE >> (coords.z - z), G = n + 2 * PAD;
+    const x0 = coords.x * n - PAD, y0 = coords.y * n - PAD, tiles = new Map(), jobs = [];
+    for (let y = Math.floor(y0 / T); y <= Math.floor((y0 + G - 1) / T); y++)
+      for (let x = Math.floor(x0 / T); x <= Math.floor((x0 + G - 1) / T); x++) jobs.push(terrain(z, x, y).then((d) => tiles.set(x + '/' + y, d)));
+    await Promise.all(jobs);
+    const out = new Float32Array(G * G);
+    for (let r = 0; r < G; r++) for (let c = 0; c < G; c++) {
+      const X = x0 + c, Y = y0 + r, tx = Math.floor(X / T), ty = Math.floor(Y / T), d = tiles.get(tx + '/' + ty);
+      out[r * G + c] = d ? d[(Y - ty * T) * T + X - tx * T] : 0;
+    }
+    return out;
+  }
+
+  function blur(src, r) {
+    const G = Math.sqrt(src.length), tmp = new Float32Array(G * G), out = new Float32Array(G * G), at = (v) => Math.min(G - 1, Math.max(0, v)), w = 2 * r + 1;
+    for (let y = 0; y < G; y++) {
+      let s = 0;
+      for (let x = -r; x <= r; x++) s += src[y * G + at(x)];
+      for (let x = 0; x < G; x++) { tmp[y * G + x] = s / w; s += src[y * G + at(x + r + 1)] - src[y * G + at(x - r)]; }
+    }
+    for (let x = 0; x < G; x++) {
+      let s = 0;
+      for (let y = -r; y <= r; y++) s += tmp[at(y) * G + x];
+      for (let y = 0; y < G; y++) { out[y * G + x] = s / w; s += tmp[at(y + r + 1) * G + x] - tmp[at(y - r) * G + x]; }
+    }
+    return out;
+  }
+
+  /* ---------- layer ---------- */
+  L.PrintMap = L.GridLayer.extend({
+    options: { tileSize: SIZE, minZoom: 6, maxZoom: 15, keepBuffer: 1, updateWhenZooming: false, attribution: 'Depth and terrain: <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>' },
+
+    /** areas: [{ rings: [[[lon, lat], …], …], closed: bool }], or null. plain: one flat blue instead of depth tints. */
+    setAreas(areas, plain) {
+      if (areas === this._areas && !!plain === !!this._plain) return this;
+      this._areas = areas; this._plain = !!plain;
+      // Not redraw(): in Leaflet 1.9 that uses the unrounded zoom, which has no tiles at in-between zooms.
+      if (this._map) { this._removeAllTiles(); this._update(); }
+      return this;
+    },
+
+    createTile(coords, done) {
+      const c = document.createElement('canvas'), dpr = Math.min((window.devicePixelRatio || 1) * 1.4, 2);   // spare pixels for in-between zooms
+      c.width = c.height = Math.round(SIZE * dpr);
+      const areas = this._areas, plain = this._plain;
+      grid(coords)
+        .then((v) => { draw(c, blur(blur(v, 1), 1), coords, dpr, areas, plain); done(null, c); })
+        .catch((e) => done(e, c));
+      return c;
+    }
+  });
+
+  function draw(c, v, coords, dpr, areas, plain) {
+    const G = Math.sqrt(v.length), K = SIZE / (G - 2 * PAD), g = c.getContext('2d'), contour = d3.contours().size([G, G]).smooth(true), made = new Map();
+    // Specks under 9 px are noise in the data at this scale
+    const visible = (ring) => {
+      if (coords.z > 11) return true;
+      let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+      for (const [x, y] of ring) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); }
+      return Math.max(b - a, d - c) * K > 9;
+    };
+    const shape = (t) => { if (!made.has(t)) made.set(t, contour.contour(v, t).coordinates.filter((poly) => visible(poly[0])).map((poly) => poly.filter(visible))); return made.get(t); };
+    const trace = (polys) => {
+      g.beginPath();
+      for (const poly of polys) for (const ring of poly) {
+        ring.forEach(([x, y], i) => { const X = (x - PAD) * K, Y = (y - PAD) * K; if (i) g.lineTo(X, Y); else g.moveTo(X, Y); });
+        g.closePath();
+      }
+    };
+    const clipped = (path, paint) => { g.save(); path(); g.clip('evenodd'); paint(); g.restore(); };
+    g.scale(dpr, dpr);
+    g.lineJoin = 'round';
+    g.strokeStyle = INK;
+    g.fillStyle = PAPER; g.fillRect(0, 0, SIZE, SIZE);
+
+    // 1. Water: a flat wash, or on the maps where depth helps, a few soft tints that darken as it deepens
+    const water = () => {
+      g.fillStyle = plain ? WASH[2] : WASH[0]; g.fillRect(0, 0, SIZE, SIZE);
+      if (!plain) BANDS.forEach((t, i) => { trace(shape(t)); g.fillStyle = WASH[i + 1]; g.fill('evenodd'); });
+    };
+
+    // 2. On the crab view only open areas are blue. Closed ones are hatched, everything else is left blank.
+    if (!areas) water();
+    else {
+      const world = SIZE * 2 ** (coords.z - 1);
+      const X = (lon) => ((lon + 180) / 360) * world - coords.x * SIZE;
+      const Y = (lat) => { const s = Math.sin((lat * Math.PI) / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * world - coords.y * SIZE; };
+      const outline = (list) => { g.beginPath(); for (const a of list) for (const ring of a.rings) { ring.forEach(([lon, lat], i) => (i ? g.lineTo(X(lon), Y(lat)) : g.moveTo(X(lon), Y(lat)))); g.closePath(); } };
+      clipped(() => outline(areas.filter((a) => !a.closed)), water);
+      clipped(() => outline(areas.filter((a) => a.closed)), () => {
+        g.fillStyle = SHUT; g.fillRect(0, 0, SIZE, SIZE);
+        g.beginPath();
+        for (let d = -SIZE; d < SIZE; d += 8) { g.moveTo(d, SIZE); g.lineTo(d + SIZE, 0); }
+        g.lineWidth = 0.6; g.stroke();
+      });
+      // Only the straight lines drawn across water; the coast already has its own line.
+      g.lineWidth = 1.5;
+      g.beginPath();
+      for (const a of areas) for (const ring of a.rings) for (let i = 1; i < ring.length; i++) {
+        const p = ring[i - 1], q = ring[i];
+        if (Math.hypot((p[0] - q[0]) * 0.67, p[1] - q[1]) < 0.018) continue;
+        g.moveTo(X(p[0]), Y(p[1])); g.lineTo(X(q[0]), Y(q[1]));
+      }
+      g.stroke();
+    }
+
+    // 3. Land is bare paper with fine relief lines, inside a firm shoreline
+    trace(shape(0)); g.fillStyle = PAPER; g.fill();
+    g.lineWidth = 0.5; g.globalAlpha = 0.6;
+    for (const t of HEIGHTS) if (t !== 150 || coords.z > 8) { trace(shape(t)); g.stroke(); }
+    g.globalAlpha = 1;
+    trace(shape(0)); g.lineWidth = 1.4; g.stroke();
+  }
+})();

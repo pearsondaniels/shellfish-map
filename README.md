@@ -5,7 +5,11 @@ Static page (no build step): crab areas 8-2 to 13, DOH/WDFW beach status, Seattl
 Live: https://pearsondaniels.github.io/shellfish-map/ (views: `#crab`, `#clams` (clams & oysters), `#razors`; `#tides` opens the clam view at the tide strip)
 
 ## Files
-- `index.html`, `styles.css`, `app.js`: the page. Leaflet 1.9.4 from cdnjs; OSM tiles.
+- `index.html`, `guide.html`, `specimen.css`, `app.js`: the pages. Leaflet 1.9.4 from cdnjs. Design: specimen-archive, one green ink on cream.
+- `printmap.js`: draws the map from public elevation and depth tiles.
+- `images/scenes/*.webp`, `data/scenes.json`: the area drawings on Clams & Oysters and where their pins go. Add an area in `scripts/engrave.html` and redraw with `scripts/engrave.mjs`.
+- `seafloor.html`, `seafloor.js`, `images/seafloor/*.png`: the turnable seafloor (WebGL 2). Heights come from NOAA NCEI, baked by `node scripts/bake-seafloor.mjs edmonds-everett`.
+- `tidechart.js`, `digcalendar.js`: the tide chart and the razor dig calendar.
 - `data/crab-seasons.json`: **update each June** (and whenever WDFW changes dates). Inclusive dates, Pacific time.
 - `data/razor-digs.json`: dates refresh daily from WDFW (`scripts/update_digs.py`, run by `.github/workflows/publish.yml`). If the page can't be read with confidence, the run fails, GitHub emails, and the old data stays. **Beach closures and notes are still by hand.** Test: `python3 scripts/test_update_digs.py`.
 - `data/razor-beaches.geojson`: the five razor beaches as shoreline lines, built once from OpenStreetMap coastline (ODbL, credited in the map attribution).
@@ -14,7 +18,7 @@ Live: https://pearsondaniels.github.io/shellfish-map/ (views: `#crab`, `#clams` 
 - `deploy.sh`: the earlier AWS hosting; creates the S3 bucket, OAC and CloudFront distribution on first run (ids saved in `.deploy.env`); later runs upload and invalidate.
 
 ## Live sources (browser fetch, CORS `*`, no keys)
-- Beaches: WA DOH/WDFW ArcGIS `Recreational_Shellfish_Beaches/FeatureServer/0`. Rows repeat per beach, sometimes with different statuses; the most restrictive wins (`Closed` > seasonal/unclassified > conditionally open > open).
+- Beaches: the live service behind DOH's safety map, `Biotoxin/Biotoxin_v4/MapServer/6` on fortress.wa.gov (refreshed daily). Don't use the open-data copy `Recreational_Shellfish_Beaches`: it was a month stale in Dec 2026 and showed closed beaches as open. Rows repeat per beach, sometimes with different statuses; the most restrictive wins (`Closed` > seasonal/unclassified > conditionally open > open).
 - Tides: NOAA CO-OPS station 9447130, hi/lo predictions, lows only.
 
 ## Refresh crab polygons
