@@ -30,12 +30,15 @@ window.DigCalendar = (function () {
     const says = el('div', 'says'), line = el('div', 'line'), why = el('p', 'why'), grid = el('div', 'months');
     says.append(line, why);
     line.setAttribute('aria-live', 'polite');
-    // A click keeps a day; hovering only previews one, so the links stay reachable without losing the day you chose.
-    let kept = null, keptDig = null;
-    let shown = null;
-    const show = (d) => { if (d === shown) return; shown = d; line.innerHTML = o.detail(d); why.innerHTML = o.why(d); };
-    const keep = (btn, d) => { if (kept) kept.setAttribute('aria-pressed', 'false'); kept = btn; keptDig = d; btn.setAttribute('aria-pressed', 'true'); show(d); };
-    grid.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && keptDig) show(keptDig); });
+    // The details change only when a day is chosen, never on hover.
+    let chosen = null;
+    const choose = (btn, d) => {
+      if (btn === chosen) return;
+      if (chosen) chosen.setAttribute('aria-pressed', 'false');
+      chosen = btn;
+      btn.setAttribute('aria-pressed', 'true');
+      line.innerHTML = o.detail(d); why.innerHTML = o.why(d);
+    };
     for (const ym of months) {
       const [y, m] = [+ym.slice(0, 4), +ym.slice(5) - 1], month = el('div', 'month'), days = el('div', 'days');
       month.append(el('h3', '', new Date(Date.UTC(y, m, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long' })), days);
@@ -53,11 +56,10 @@ window.DigCalendar = (function () {
           const [hour, half] = o.clock(dig).split(' '), at = el('span', 'at', hour);
           at.append(el('span', 'half', half));
           cell.append(at, letters(o.beaches, dig.beaches));
-          cell.addEventListener('click', () => keep(cell, dig));
+          cell.addEventListener('click', () => choose(cell, dig));
           // iPhones drop the click when the page changes during a tap, so take the finger lifting too (a scroll cancels it instead)
-          cell.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') keep(cell, dig); });
-          cell.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') show(dig); });
-          if (dig === o.digs[o.skip]) keep(cell, dig);
+          cell.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') choose(cell, dig); });
+          if (dig === o.digs[o.skip]) choose(cell, dig);
         }
         days.append(cell);
       }

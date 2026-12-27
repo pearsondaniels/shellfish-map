@@ -27,14 +27,14 @@ h1 a { text-decoration: none; }
 .nav nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
 .nav nav a[aria-current] { font-weight: 600; text-decoration: none; }
 
-.info { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; padding-top: 22px; font-size: 14.5px; }
+.info { position: relative; z-index: 1; display: grid; grid-template: auto 1fr / repeat(3, minmax(0, 1fr)); gap: 32px; padding-top: 22px; font-size: 14.5px; }
 .info > div > div { display: contents; }
 .info .big { margin: 3px 0 7px; font-size: 27px; line-height: 1.15; font-weight: 500; letter-spacing: -.02em; text-wrap: balance; }
 .info .big ~ p + p { margin-top: 4px; }
 .label, .value { font: 13.5px/1.4 var(--mono); }
 .value { font-style: italic; }
-.notice { display: inline-block; padding: 3px 9px 4px; font-weight: 600; background: var(--blush); border-radius: 7px; }
-.alerts { grid-column: 1 / 3; margin-top: -20px; }
+.notice { display: inline-block; margin-left: -9px; padding: 3px 9px 4px; font-weight: 600; background: var(--blush); border-radius: 7px; }
+.alerts { grid-column: 1 / 3; margin-top: -23px; }   /* sits just under the facts, inside the 32px gap */
 .alerts p + p { margin-top: 6px; }
 .before { grid-column: 3; grid-row: 1 / span 2; }
 .check-end { display: none; }   /* phones only: there the list goes last */
@@ -284,7 +284,7 @@ tr.on .go { text-decoration-thickness: 2px; }
 footer p { margin-top: 14px; max-width: 72ch; }
 
 @media (max-width: 900px) {
-  .info { gap: 20px; }
+  .info { gap: 20px; } .alerts { margin-top: -11px; }
   .info .big { font-size: 22px; }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .field { grid-template-columns: 1fr; }
@@ -301,7 +301,7 @@ footer p { margin-top: 14px; max-width: 72ch; }
   .nav nav { width: 100%; gap: 0 22px; font-size: 14.5px; }
   .nav nav a { padding: 9px 0 8px; text-decoration: none; border-bottom: 3px solid transparent; }
   .nav nav a[aria-current] { border-color: var(--ink); }
-  .info { padding-top: 16px; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .info { padding-top: 16px; grid-template: none / minmax(0, 1fr); gap: 16px; }
   .info .big { font-size: 24px; margin: 1px 0 4px; }
   .sect { margin-top: 26px; }
   .field { margin-top: 14px; gap: 22px; }
