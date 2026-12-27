@@ -1,6 +1,8 @@
 /* The engraved map: a Leaflet layer that draws water, relief and shoreline in green ink with watercolor washes, from real elevation and
    bathymetry (Terrarium tiles, AWS Open Data). System: specimen-archive.
-   Contours are vectors, so they stay crisp when the terrain is scaled up past its finest useful level. */
+   Contours are vectors, so they stay crisp when the terrain is scaled up past its finest useful level.
+   Up to zoom 10 the depth and land were drawn ahead of time (scripts/bake-map.mjs, images/map/): run it again after changing how they look.
+   Closer in, or far outside Washington, they are drawn here from the elevation. */
 (function () {
   'use strict';
   const INK = '#2E4A2E', PAPER = '#F5F0E6';
@@ -99,19 +101,57 @@
       return this;
     },
 
+    onAdd(map) {
+      this.on('tileunload', (e) => { e.tile.gone = true; });   // don't spend time on a tile that already left
+      return L.GridLayer.prototype.onAdd.call(this, map);
+    },
+
     createTile(coords, done) {
       const c = document.createElement('canvas'), dpr = Math.min((window.devicePixelRatio || 1) * 1.4, 2);   // spare pixels for in-between zooms
       c.width = c.height = Math.round(SIZE * dpr);
       const areas = this._areas, plain = this._plain;
-      grid(coords)
-        .then((v) => { draw(c, blur(blur(v, 1), 1), coords, dpr, areas, plain); done(null, c); })
-        .catch((e) => done(e, c));
+      const live = () => grid(coords).then((v) => (c.gone ? null : turn(() => vectors(blur(blur(v, 1), 1), coords))));
+      const ready = isBaked(coords) ? Promise.all([plain ? null : picture('depth', coords), picture('land', coords)]).then(pictures).catch(live) : live();
+      ready
+        .then((parts) => { if (c.gone) return; compose(c, parts, coords, dpr, areas, plain); done(null, c); })
+        .catch((e) => { if (!c.gone) done(e, c); });
       return c;
     }
   });
 
-  function draw(c, v, coords, dpr, areas, plain) {
-    const G = Math.sqrt(v.length), K = SIZE / (G - 2 * PAD), g = c.getContext('2d'), contour = d3.contours().size([G, G]).smooth(true), made = new Map();
+  /* ---------- drawn ahead of time ---------- */
+  // West, south, east, north: all the map can show when zoomed out, then only Washington's salt water
+  const boxOf = (z) => (z <= 8 ? [-131, 44, -118, 50.5] : [-125.2, 45.9, -121.6, 49.2]);
+  function range(z) {
+    const n = 2 ** (z - 1), [w, s, e, t] = boxOf(z), X = (l) => Math.floor(((l + 180) / 360) * n);
+    const Y = (l) => { const q = Math.sin((l * Math.PI) / 180); return Math.floor((0.5 - Math.log((1 + q) / (1 - q)) / (4 * Math.PI)) * n); };
+    return [X(w), Y(t), X(e), Y(s)];
+  }
+  function isBaked({ z, x, y }) {
+    if (z < 6 || z > 10 || L.PrintMap.live) return false;
+    const [a, b, c, d] = range(z);
+    return x >= a && x <= c && y >= b && y <= d;
+  }
+  function picture(kind, { z, x, y }) {
+    const im = new Image();
+    im.src = 'images/map/' + kind + '/' + z + '-' + x + '-' + y + '.webp';
+    return im.decode().then(() => im);
+  }
+  const pictures = ([depth, land]) => ({ depth: (g) => g.drawImage(depth, 0, 0, SIZE, SIZE), land: (g) => g.drawImage(land, 0, 0, SIZE, SIZE) });
+  // One tile's contours at a time, with a pause between, so a finger on the map is never kept waiting for a whole screen of them
+  let line = Promise.resolve();
+  const turn = (work) => { const p = line.then(() => new Promise((ok) => setTimeout(ok))).then(work); line = p.catch(() => {}); return p; };
+
+  // For the bake script: the tiles to draw, and one tile's two pictures
+  L.PrintMap.list = () => [6, 7, 8, 9, 10].flatMap((z) => { const [a, b, c, d] = range(z), out = []; for (let x = a; x <= c; x++) for (let y = b; y <= d; y++) out.push({ z, x, y }); return out; });
+  L.PrintMap.bake = async (coords) => {
+    const parts = vectors(blur(blur(await grid(coords), 1), 1), coords);
+    return ['depth', 'land'].map((k) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = SIZE * 2; g.scale(2, 2); parts[k](g); return c; });
+  };
+
+  /** Depth tints, and land with its relief and shoreline (clear where there is water), as two functions that paint them. */
+  function vectors(v, coords) {
+    const G = Math.sqrt(v.length), K = SIZE / (G - 2 * PAD), contour = d3.contours().size([G, G]).smooth(true), made = new Map();
     // Specks under 9 px are noise in the data at this scale
     const visible = (ring) => {
       if (coords.z > 11) return true;
@@ -120,13 +160,32 @@
       return Math.max(b - a, d - c) * K > 9;
     };
     const shape = (t) => { if (!made.has(t)) made.set(t, contour.contour(v, t).coordinates.filter((poly) => visible(poly[0])).map((poly) => poly.filter(visible))); return made.get(t); };
-    const trace = (polys) => {
+    const trace = (g, polys) => {
       g.beginPath();
       for (const poly of polys) for (const ring of poly) {
         ring.forEach(([x, y], i) => { const X = (x - PAD) * K, Y = (y - PAD) * K; if (i) g.lineTo(X, Y); else g.moveTo(X, Y); });
         g.closePath();
       }
     };
+    return {
+      depth(g) {
+        g.fillStyle = WASH[0]; g.fillRect(0, 0, SIZE, SIZE);
+        BANDS.forEach((t, i) => { trace(g, shape(t)); g.fillStyle = WASH[i + 1]; g.fill('evenodd'); });
+      },
+      // Land is bare paper with fine relief lines, inside a firm shoreline
+      land(g) {
+        g.lineJoin = 'round'; g.strokeStyle = INK;
+        trace(g, shape(0)); g.fillStyle = PAPER; g.fill();
+        g.lineWidth = 0.5; g.globalAlpha = 0.6;
+        for (const t of HEIGHTS) if (t !== 150 || coords.z > 8) { trace(g, shape(t)); g.stroke(); }
+        g.globalAlpha = 1;
+        trace(g, shape(0)); g.lineWidth = 1.4; g.stroke();
+      }
+    };
+  }
+
+  function compose(c, parts, coords, dpr, areas, plain) {
+    const g = c.getContext('2d');
     const clipped = (path, paint) => { g.save(); path(); g.clip('evenodd'); paint(); g.restore(); };
     g.scale(dpr, dpr);
     g.lineJoin = 'round';
@@ -134,10 +193,7 @@
     g.fillStyle = PAPER; g.fillRect(0, 0, SIZE, SIZE);
 
     // 1. Water: a flat wash, or on the maps where depth helps, a few soft tints that darken as it deepens
-    const water = () => {
-      g.fillStyle = plain ? WASH[2] : WASH[0]; g.fillRect(0, 0, SIZE, SIZE);
-      if (!plain) BANDS.forEach((t, i) => { trace(shape(t)); g.fillStyle = WASH[i + 1]; g.fill('evenodd'); });
-    };
+    const water = () => { if (plain) { g.fillStyle = WASH[2]; g.fillRect(0, 0, SIZE, SIZE); } else parts.depth(g); };
 
     // 2. On the crab view only open areas are blue. Closed ones are hatched, everything else is left blank.
     if (!areas) water();
@@ -164,11 +220,7 @@
       g.stroke();
     }
 
-    // 3. Land is bare paper with fine relief lines, inside a firm shoreline
-    trace(shape(0)); g.fillStyle = PAPER; g.fill();
-    g.lineWidth = 0.5; g.globalAlpha = 0.6;
-    for (const t of HEIGHTS) if (t !== 150 || coords.z > 8) { trace(shape(t)); g.stroke(); }
-    g.globalAlpha = 1;
-    trace(shape(0)); g.lineWidth = 1.4; g.stroke();
+    // 3. Land goes over it all
+    parts.land(g);
   }
 })();

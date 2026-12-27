@@ -42,8 +42,23 @@
   const map = L.map('map', { minZoom: 6, maxZoom: 13, maxBounds: [[44, -131], [50.5, -118]], zoomSnap: 0.25, zoomDelta: 1, wheelPxPerZoomLevel: 90, zoomControl: false, maxBoundsViscosity: 0.8, zoomAnimation: true }).fitBounds(HOME);
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
   L.control.zoom({ position: 'bottomleft' }).addTo(map);
-  const print = new L.PrintMap().addTo(map);
+  const print = new L.PrintMap();   // goes on the map once the view, and for crab its areas, are known, so it is drawn only once
   map.createPane('beaches').style.zIndex = 450;
+  // On touch screens one finger scrolls the page and two move or zoom the map. A sideways drag can only be meant for the map, so that one gets a hint.
+  if (matchMedia('(pointer: coarse)').matches) {
+    map.dragging.disable();
+    const box = map.getContainer(), hint = document.createElement('p');
+    let from = null, timer;
+    hint.className = 'two-fingers'; hint.setAttribute('aria-hidden', 'true'); hint.textContent = 'Use two fingers to move the map';
+    box.appendChild(hint);
+    box.addEventListener('touchstart', (e) => { from = e.touches.length === 1 ? e.touches[0] : null; if (!from) hint.classList.remove('on'); }, { passive: true });
+    box.addEventListener('touchmove', (e) => {
+      if (!from || e.touches.length > 1) return;
+      const x = Math.abs(e.touches[0].clientX - from.clientX), y = Math.abs(e.touches[0].clientY - from.clientY);
+      if (x < 30 || x < y * 1.5) return;
+      hint.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => hint.classList.remove('on'), 1400);
+    }, { passive: true });
+  }
 
   // Each view owns one layer group; only the active one is on the map.
   const groups = { crab: L.layerGroup(), clams: L.layerGroup(), razors: L.layerGroup() };
@@ -55,6 +70,7 @@
     const changed = name !== view;
     view = name;
     print.setAreas(name === 'crab' ? crabAreas : null, name === 'clams');
+    if (name !== 'crab' || crabAreas) print.addTo(map);
     for (const [k, g] of Object.entries(groups)) {
       if (k === name) g.addTo(map); else g.remove();
     }
@@ -194,7 +210,7 @@
           crabAreas.push(...printAreas(polys.flat(), statuses.get(a.id)));
         }
       }).addTo(groups.crab);
-      if (view === 'crab') print.setAreas(crabAreas);
+      if (view === 'crab') print.setAreas(crabAreas).addTo(map);
       for (const a of cfg.areas) {
         L.tooltip({ permanent: true, opacity: 1, direction: 'center', className: 'tag' + (statuses.get(a.id).open ? '' : ' shut'), interactive: false })
           .setLatLng(a.label).setContent('<b>' + esc(a.id) + '</b> ' + esc(a.short)).addTo(groups.crab);
@@ -230,6 +246,7 @@
         alerts(partly.map((a) => notice(a.short + ': ' + statuses.get(a.id).note[0].toLowerCase() + statuses.get(a.id).note.slice(1) + '.'))) +
         checks([CRAB_PAGE, 'Crab seasons', 'dates and gear by area'], ['guide.html#crc', 'Catch record card', 'needed for Dungeness in the Sound']);
     } catch (e) {
+      print.addTo(map);   // still a map, without the areas
       showError(errBox, 'Crab areas didn\'t load (' + e.message + ').', loadCrab);
     }
   }

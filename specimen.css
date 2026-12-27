@@ -387,3 +387,6 @@ footer p { margin-top: 14px; max-width: 72ch; }
 #compass { position: absolute; right: 0; bottom: 0; width: 80px; height: 60px; pointer-events: none; overflow: visible; }
 #compass text { font: 600 13px var(--font); fill: var(--ink); }
 @media (max-width: 620px) { #compass { width: 56px; height: 42px; } #compass text { font-size: 16px; } }
+
+.two-fingers { position: absolute; z-index: 900; top: 50%; left: 50%; margin: 0; transform: translate(-50%, -50%); padding: 7px 14px 8px; font: 500 14.5px/1.3 var(--font); color: var(--ink); background: var(--cream); border: var(--outline); border-radius: 10px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.two-fingers.on { opacity: 1; }
