@@ -139,8 +139,9 @@
     a._layer.openPopup(L.latLng(a.label));
   }
 
+  const plainNote = (n) => n.replace(/^Pots; other gear open year-round$/, 'These dates are for crab pots. Other gear, like ring nets, is open all year.');
   function crabPopup(a, st) {
-    return specimen('Area ' + a.id, 'Cancridae', a.short, [st.label + (st.open ? ' through ' + st.end : ''), st.note || (st.open ? '' : st.detail)], [link(CRAB_PAGE, 'WDFW crab rules')]);
+    return specimen('Area ' + a.id, '', a.short, [st.label + (st.open ? ' through ' + st.end : ''), plainNote(st.note) || (st.open ? '' : st.detail)], [link(CRAB_PAGE, 'WDFW crab rules')]);
   }
 
   // The part of a ring where keep(point) is true, cut along a line of latitude (axis 1) or longitude (axis 0).
@@ -206,7 +207,7 @@
           const st = statuses.get(a.id), sub = noteOf(a) === shared ? '' : noteOf(a);
           return { open: st.open, cells: [a.id, { name: a.short, sub, go: () => { if (a._layer) { showMap(); focusArea(a); } } }, st.open ? st.end.replace(/, \d{4}$/, '') : /^Closed/.test(st.label) ? 'closed' : 'check WDFW'] };
         }));
-        if (shared) part.querySelectorAll('th')[1].insertAdjacentHTML('beforeend', '<small>' + esc(shared.replace(/^Pots;/, 'Pot dates;')) + '</small>');
+        if (shared) part.querySelectorAll('th')[1].insertAdjacentHTML('beforeend', '<small>' + esc(plainNote(shared)) + '</small>');
         part.className = 'three';
         return part;
       });
@@ -407,7 +408,7 @@
     { id: 'central', tide: ['9447130', 'Seattle', 47.6, -122.34, 'Dyes and Sinclair inlets run a little later.'], name: 'Seattle & Kitsap', label: 'Seattle', ring: [P.foul, P.kingN, [-122.2, 47.23], P.narrows, P.gig, P.ssN, ...HOOD_EAST.slice().reverse()], hole: VASHON, tag: [47.66, -122.25] },
     { id: 'whidbey', tide: ['9444900', 'Port Townsend', 48.11, -122.76, 'Everett and the east side of Whidbey run later.'], name: 'Whidbey & Port Townsend', label: 'Whidbey', ring: [P.admW, P.admE, P.kingN, P.foul, P.sqE, P.sqW], tag: [48.17, -122.24] },
     { id: 'san-juans', tide: ['9449880', 'Friday Harbor', 48.55, -123.01, 'Birch Bay and Bellingham can differ.'], name: 'San Juans & North', label: 'San Juans', ring: [P.nw, P.ne, P.admE, P.admW, P.sjW], tag: [48.86, -123.06] },
-    { id: 'coast', tide: ['9440747', 'Nahcotta, in Willapa Bay', 46.5, -124.02, 'Beaches on the Strait and the open coast are on different times.'], name: 'Coast & Strait' }   // everything else
+    { id: 'coast', tide: ['9440747', 'Nahcotta, in Willapa Bay', 46.5, -124.02, 'Beaches on the Strait and the open coast are on different times.'], name: 'Coast & Strait', note: 'The drawing shows Willapa Bay and Grays Harbor. Beaches along the Strait are on the map.' }   // everything else
   ];
   const START = 'vashon', IDLE = { weight: 1.2, opacity: 0.75, fillOpacity: 0 }, CHOSEN = { weight: 2.5, opacity: 1, fillOpacity: 0.3 };
   let scenes = {}, picked = null, moving = false;   // moving: gliding to another area
@@ -497,6 +498,16 @@
     if (b && view === 'clams' && !moving && !map.getBounds().contains([b.lat, b.lon])) map.panTo([b.lat, b.lon], { duration: 0.8 });
   }
 
+  // A compass lying on the ground of the drawing, so it is tilted and turned the same way
+  function compass(p) {
+    const e = [p.perX[0] * p.width, p.perX[1] * p.height], n = [-p.perY[0] * p.width, -p.perY[1] * p.height], k = 21 / Math.max(Math.hypot(...e), Math.hypot(...n));
+    const at = (north, east) => [0, 1].map((i) => ((n[i] * north + e[i] * east) * k).toFixed(1)).join(' '), line = (...q) => 'M' + q.map((v) => at(...v)).join('L');
+    const ring = line(...Array.from({ length: 48 }, (_, i) => [Math.cos(i * Math.PI / 24) * 0.8, Math.sin(i * Math.PI / 24) * 0.8])) + 'Z', [x, y] = at(1.42, 0).split(' ');
+    return '<path d="' + ring + '" fill="#F5F0E6" stroke="#2E4A2E"/><path d="' + line([0, 0.8], [0, 0.62]) + line([0, -0.8], [0, -0.62]) + line([-0.8, 0], [-0.62, 0]) + '" stroke="#2E4A2E" fill="none"/>' +
+      '<path d="' + line([1.08, 0], [-0.5, 0.34], [-0.22, 0]) + 'Z" fill="#2E4A2E" stroke="#2E4A2E" stroke-width=".8" stroke-linejoin="round"/><path d="' + line([1.08, 0], [-0.5, -0.34], [-0.22, 0]) + 'Z" fill="#F5F0E6" stroke="#2E4A2E" stroke-width=".8" stroke-linejoin="round"/>' +
+      '<text x="' + x + '" y="' + y + '" dy=".35em" text-anchor="middle">N</text>';
+  }
+
   function drawScene(a) {
     const p = scenes[a.id];
     a.spots = [];
@@ -504,7 +515,9 @@
     $('art').hidden = !p;
     $('art-none').hidden = !!p;
     $('art-key').hidden = !p;
+    $('art-note').hidden = !(p && a.note); $('art-note').textContent = a.note || '';
     if (!p) return;
+    $('compass').innerHTML = compass(p);
     const img = $('art-img');
     img.width = p.width; img.height = p.height;
     img.src = 'images/scenes/' + a.id + '.webp';

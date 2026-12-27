@@ -339,3 +339,8 @@ footer p { margin-top: 14px; max-width: 72ch; }
 .guide .links small { font-family: var(--mono); }
 #credit-list { font: 12.5px/1.5 var(--mono); }
 @media (max-width: 620px) { .guide .t { font-size: 12.5px; } .guide .t td, .guide .t th { padding-right: 10px; } }
+
+/* the drawing's compass, in the empty lower right corner */
+#compass { position: absolute; right: 0; bottom: 0; width: 80px; height: 60px; pointer-events: none; overflow: visible; }
+#compass text { font: 600 13px var(--font); fill: var(--ink); }
+@media (max-width: 620px) { #compass { width: 56px; height: 42px; } #compass text { font-size: 16px; } }

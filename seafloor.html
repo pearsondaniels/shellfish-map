@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Crab Seafloor: Edmonds to Everett</title>
+<title>Crab Seafloor</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="specimen.css">
 <style>
+.seas { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px; }
+.seas a { padding: 5px 11px 6px; border: var(--outline); border-radius: 10px; font-size: 14px; color: var(--ink); text-decoration: none; }
+.seas a:hover { background: var(--sea-1); } .seas a[aria-current] { background: var(--sea-3); box-shadow: inset 0 0 0 1px var(--ink); }
 .stage { position: relative; height: min(72vh, 700px); margin-top: 18px; border: var(--outline); border-radius: 18px; overflow: hidden; }
 #sea { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; } #sea:active { cursor: grabbing; }
 #over { position: absolute; inset: 0; pointer-events: none; }
@@ -41,7 +44,8 @@
   <nav aria-label="Sections"><a href="./#crab">Crab</a><a href="./#clams">Clams &amp; Oysters</a><a href="./#razors">Razor Clams</a><a href="guide.html">Guide</a></nav>
 </header>
 <main>
-  <div class="sect"><h2>The Seafloor, Edmonds to Everett</h2></div>
+  <div class="sect"><h2 id="area-name">The Seafloor</h2></div>
+  <nav class="seas" id="seas" aria-label="Areas"></nav>
   <div class="stage">
     <canvas id="sea" tabindex="0" role="application" aria-label="Turnable drawing of the seafloor. Arrow keys move it, Shift with arrow keys turns and tilts it, plus and minus zoom."></canvas>
     <p id="sea-wait">Drawing the seafloor…</p>

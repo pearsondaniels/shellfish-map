@@ -2,19 +2,22 @@
    depths worth a crab pot picked out in gold. Turn, zoom and point at it for a depth. WebGL 2, no library. */
 (function () {
   'use strict';
-  const AREA = { src: 'images/seafloor/edmonds-everett.png', box: [-122.58, 47.78, -122.18, 48.14], crab: ['8-2', '9', '10'] };
-  const PLACES = [['Everett', 47.979, -122.203], ['Mukilteo', 47.944, -122.300], ['Edmonds', 47.811, -122.374], ['Kingston', 47.800, -122.503], ['Clinton', 47.975, -122.362], ['Langley', 48.037, -122.412],
-    ['Hat Island', 48.016, -122.322], ['Tulalip Bay', 48.061, -122.281], ['Camano Head', 48.060, -122.362], ['Possession Point', 47.912, -122.380]];
+  fetch('data/seafloors.json').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(start).catch((e) => { const p = document.getElementById('sea-error'); p.hidden = false; p.textContent = 'The seafloor didn’t load (' + e.message + ').'; });
+
+  function start(LIST) {
+  const asked = new URLSearchParams(location.search).get('area'), ID = Object.hasOwn(LIST, asked) ? asked : 'edmonds-everett', AREA = LIST[ID], PLACES = AREA.places;
   const TALL = 9, FT = 0.3048, $ = (id) => document.getElementById(id), rad = Math.PI / 180;
   const canvas = $('sea'), gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
   const fail = (m) => { $('sea-error').hidden = false; $('sea-error').textContent = m; };
+  $('area-name').textContent = 'The Seafloor, ' + AREA.name; document.title = 'Crab Seafloor: ' + AREA.name;
+  $('seas').replaceChildren(...Object.entries(LIST).map(([id, a]) => { const l = document.createElement('a'); l.href = '?area=' + id; l.textContent = a.name; if (id === ID) l.setAttribute('aria-current', 'page'); return l; }));
   if (!gl) return fail('This drawing needs WebGL 2, which this browser doesn’t offer.');
   const mx = (l) => l * rad, my = (l) => Math.log(Math.tan(Math.PI / 4 + l * rad / 2));
   const [W0, S0, E0, N0] = AREA.box, aspect = (my(N0) - my(S0)) / (mx(E0) - mx(W0));   // ground: x 0..1 east, y 0..aspect north
   const metres = (E0 - W0) * 111320 * Math.cos((N0 + S0) / 2 * rad), rise = (ft) => (ft > 0 ? Math.min(ft, 300) * 0.35 : ft) * FT / metres * TALL;   // land is kept low so it hides less
   const ground = (lat, lon) => [(mx(lon) - mx(W0)) / (mx(E0) - mx(W0)), (my(lat) - my(S0)) / (mx(E0) - mx(W0))];
   const latlon = (x, y) => [(Math.atan(Math.exp(my(S0) + y * (mx(E0) - mx(W0)))) * 2 - Math.PI / 2) / rad, W0 + x * (E0 - W0)];
-  const BASE = rise(-720);
+  let BASE;   // the bottom of the block, a little under the deepest water
 
   let H, GW, GH;   // heights in feet above low water, row 0 north
   function height(x, y) {
@@ -24,8 +27,11 @@
 
   /* ---------- camera ---------- */
   const TALLER = canvas.clientWidth < canvas.clientHeight;   // phones see the block end-on, so it fills the frame
-  const HOME = TALLER ? { turn: 14, tilt: 56, zoom: 1, x: 0.5, y: aspect * 0.47 } : { turn: 62, tilt: 46, zoom: 0.94, x: 0.55, y: aspect * 0.5 }, view = Object.assign({}, HOME);
-  const span = () => (TALLER ? Math.max(1.3 / (W / Ht), 1.2) : Math.max(1.78 / (W / Ht), 1.2));   // ground shown top to bottom at zoom 1
+  // Ground shown top to bottom, so the whole block fits at a given turn and tilt
+  const spanAt = (turn, tilt) => { const a = turn * rad, t = tilt * rad, w = Math.abs(Math.cos(a)) + aspect * Math.abs(Math.sin(a)), h = (Math.abs(Math.sin(a)) + aspect * Math.abs(Math.cos(a))) * Math.sin(t); return Math.max(w * 1.14 / (canvas.clientWidth / canvas.clientHeight), h * 1.24); };
+  // Lay the long side of the block along the long side of the screen
+  const HOME = Object.assign(TALLER === aspect > 1 ? { turn: TALLER ? 14 : -20, tilt: TALLER ? 56 : 48 } : { turn: 62, tilt: TALLER ? 56 : 46 }, { zoom: 1, x: 0.5, y: aspect * 0.5 }), view = Object.assign({}, HOME);
+  const span = () => spanAt(HOME.turn, HOME.tilt);
   let mvp, eye, basis, W, Ht;
   const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
   const LENS = Math.tan(13 * rad);   // a long lens: nearly parallel, like the island drawings
@@ -85,17 +91,18 @@
       c=d<30.?w0:d<100.?w1:d<200.?w2:d<350.?w3:d<500.?w4:w5;
       float a=fwidth(d);
       float in_=smoothstep(band.x-a,band.x+a,d)*(1.-smoothstep(band.y-a,band.y+a,d));
-      c=mix(c,GOLD,in_*.62);
+      vec4 zn=texture(zones,u);                                      // r: closed, g: boundary, b: crabbing water
+      c=mix(c,GOLD,in_*.62*zn.b);
       c=mix(c,INK,dark*.17); c=mix(c,CREAM,bright*.42);
       float w=(.22+.55*dark)*dpr;                                  // the pen presses harder in shadow
       float fine=smoothstep(2.2,4.5,zoom), mid=smoothstep(1.1,2.2,zoom);
       float L=max(line(d,100.,w+.18*dpr)*.8, line(d,50.,w)*.5);
       L=max(L,max(line(d,10.,w*.8)*mid*.5, line(d,5.,w*.6)*fine*.38));
       c=mix(c,INK,L);
-      c=mix(c,INK,max(edge(d-band.x,.35*dpr),edge(d-band.y,.35*dpr))*.45);
-      vec4 zn=texture(zones,u);                                      // r: closed, g: boundary
-      float hat=1.-smoothstep(.5*dpr,.5*dpr+1.,abs(mod(gl_FragCoord.x+gl_FragCoord.y,9.*dpr)-4.5*dpr));
-      c=mix(c,mix(vec3(.953,.827,.761),INK,hat*.5),zn.r*.62);
+      c=mix(c,INK,max(edge(d-band.x,.35*dpr),edge(d-band.y,.35*dpr))*.45*zn.b);
+      float hat=1.-smoothstep(.5*dpr,.5*dpr+1.,abs(mod(gl_FragCoord.x+gl_FragCoord.y,13.*dpr)-6.5*dpr));
+      c=mix(c,vec3(.953,.827,.761),zn.r*.26);                          // a light blush and thin lines: the floor still reads
+      c=mix(c,CORAL*.72,hat*zn.r*.62);
       c=mix(c,INK,smoothstep(.35,.7,zn.g)*.8);
     }
     c=mix(c,INK,edge(h,.6*dpr)*.9);
@@ -141,11 +148,14 @@
     const g = zones.getContext('2d'), today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
     g.fillStyle = '#000'; g.fillRect(0, 0, zones.width, zones.height); g.globalCompositeOperation = 'lighter';
     for (const f of geo.features) {
-      if (!AREA.crab.includes(f.properties.AreaName)) continue;
-      const a = cfg.areas.find((x) => x.id === f.properties.AreaName), open = a.windows.some((w) => !w.annual && today >= w.from && today <= w.to);
+      const a = cfg.areas.find((x) => x.id === f.properties.AreaName);
+      if (!a) continue;
+      const w = a.windows.find((w) => !w.annual && today >= w.from && today <= w.to);   // no area drawn here has yearly dates
       const path = new Path2D(), polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
       for (const ring of polys.flat()) { ring.forEach(([lon, lat], i) => { const [x, y] = ground(lat, lon); path[i ? 'lineTo' : 'moveTo'](x * 1024, (1 - y / aspect) * zones.height); }); path.closePath(); }
-      if (!open) { g.fillStyle = '#f00'; g.fill(path, 'evenodd'); }
+      const cut = w && w.openNorthOf ? (1 - ground(w.openNorthOf, W0)[1] / aspect) * zones.height : 0;   // open only north of a line
+      if (!w || cut) { g.save(); g.beginPath(); g.rect(0, cut, 1024, 1e5); g.clip(); g.fillStyle = '#f00'; g.fill(path, 'evenodd'); g.restore(); }
+      g.fillStyle = g.strokeStyle = '#00f'; g.lineWidth = 16; g.fill(path, 'evenodd'); g.stroke(path);   // a little past the coarse outline, to the real shore
       g.strokeStyle = '#0f0'; g.lineWidth = 1.6; g.stroke(path);
     }
   }
@@ -183,7 +193,7 @@
     pot = p; $('pot').hidden = false;
     const [lat, lon] = latlon(...p), good = -h >= band[0] && -h <= band[1];
     $('spot').innerHTML = '<div class="sp"><p class="id"><span>' + lat.toFixed(4) + 'N ' + Math.abs(lon).toFixed(4) + 'W</span></p><p class="name">' + words(h) + '</p><p class="status">' +
-      (h > 0 ? '' : good ? '<i class="pin open"></i>In your pot depths' : 'Outside your pot depths') + '</p><p class="st">' + (h > 0 ? '' : 'At low water. About ' + Math.round(11 - h) + ' ft at a big high tide.') + '</p></div>';
+      (h > 0 ? '' : good ? '<i class="pin open"></i>In your pot depths' : 'Outside your pot depths') + '</p><p class="st">' + (h > 0 ? '' : 'At low water. About ' + Math.round(AREA.high - h) + ' ft at high tide.') + '</p></div>';
     ask();
   }
 
@@ -248,7 +258,7 @@
   $('z-in').onclick = () => glide(Object.assign({}, view, { zoom: clamp(view.zoom * 1.6, 0.6, 16) }));
   $('z-out').onclick = () => glide(Object.assign({}, view, { zoom: clamp(view.zoom / 1.6, 0.6, 16) }));
   $('home').onclick = () => glide(HOME);
-  $('above').onclick = () => glide(view.zoom < 1.3 ? { tilt: 89, turn: 0, x: 0.5, y: aspect / 2, zoom: Math.min(span() / (aspect * 1.08), span() * W / Ht / 1.08) } : Object.assign({}, view, { tilt: 89, turn: 0 }));
+  $('above').onclick = () => glide(view.zoom < 1.3 ? { tilt: 89, turn: 0, x: 0.5, y: aspect / 2, zoom: span() * 1.12 / spanAt(0, 89) } : Object.assign({}, view, { tilt: 89, turn: 0 }));
   for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => { mode = b.dataset.mode; for (const o of document.querySelectorAll('[data-mode]')) o.setAttribute('aria-pressed', o === b); };
   const lo = $('lo'), hi = $('hi');
   function slideBand(e) {
@@ -263,15 +273,17 @@
   /* ---------- start ---------- */
   const json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
   const image = new Image();
-  image.src = AREA.src;
+  image.src = 'images/seafloor/' + ID + '.png';
   Promise.all([image.decode(), json('data/crab-areas.geojson'), json('data/crab-seasons.json')]).then(([, geo, cfg]) => {
     GW = image.naturalWidth; GH = image.naturalHeight; H = new Float32Array(GW * GH);
     const c = document.createElement('canvas'); c.width = GW; c.height = GH;
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0);
     const d = g.getImageData(0, 0, GW, GH).data;
-    for (let i = 0; i < H.length; i++) H[i] = (d[i * 4] * 256 + d[i * 4 + 1]) / 5 - 1000;
+    for (let i = 0; i < H.length; i++) H[i] = (d[i * 4] * 256 + d[i * 4 + 1]) / 5 + (AREA.zero || -1000);
+    BASE = rise(H.reduce((a, b) => Math.min(a, b)) - 90);
     drawZones(geo, cfg); build(); $('sea-wait').remove(); draw();
     new ResizeObserver(ask).observe(canvas);
     window.seafloor = { view, ask, pick, height, latlon, ground, project };
   }).catch((e) => fail('The seafloor didn’t load (' + e.message + ').'));
+  }
 })();

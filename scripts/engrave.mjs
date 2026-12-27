@@ -4,18 +4,19 @@
 import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
 const site = process.argv[2] || 'http://localhost:8000', chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const browser = await puppeteer.launch({ executablePath: chrome, headless: true }), scenes = {};
+const browser = await puppeteer.launch({ executablePath: chrome, headless: true }), scenes = JSON.parse(fs.readFileSync('data/scenes.json'));
 fs.mkdirSync('images/scenes', { recursive: true });
-for (const id of ['vashon', 'south-sound']) {
+const all = ['vashon', 'south-sound', 'hood-canal', 'central', 'whidbey', 'san-juans', 'coast'], only = process.argv.slice(3);   // name some to redraw only those
+await Promise.all((only.length ? only : all).map(async (id) => {
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.error(id, e.message));
   await page.goto(site + '/scripts/engrave.html?scene=' + id);
-  await page.waitForFunction('window.OUT', { timeout: 60000, polling: 300 });
+  await page.waitForFunction('window.OUT', { timeout: 90000, polling: 300 });
   const out = await page.evaluate(() => window.OUT);
   fs.writeFileSync('images/scenes/' + id + '.webp', Buffer.from(out.image.split(',')[1], 'base64'));
   scenes[id] = out.place;
   console.log(id, out.place.width + 'x' + out.place.height, fs.statSync('images/scenes/' + id + '.webp').size);
   await page.close();
-}
+}));
 fs.writeFileSync('data/scenes.json', JSON.stringify(scenes));
 await browser.close();
