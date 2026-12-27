@@ -1,0 +1,23 @@
+[
+  ["1", "South Coast/Pacific Ocean", "OPEN", "Everyday", "Crab pots: Open Dec. 1 through Sept. 15 Crab gear other than pots: Open year-round"],
+  ["1", "Columbia River", "OPEN", "Everyday", "Year-round"],
+  ["2", "Westport/Ocean Shores", "OPEN", "Everyday", "Crab pots: Open Dec. 1 through Sept. 15 Crab gear other than pots: Open year-round"],
+  ["2", "Willapa Bay - Area 2-1", "OPEN", "Everyday", "Crab pots: Open Nov. 15 through Sept. 15 Crab gear other than pots: Open year-round"],
+  ["2", "Grays Harbor - Area 2-2", "OPEN", "Everyday", "Crab pots: Open Dec. 1 through Sept. 15 Crab gear other than pots: Open year-round"],
+  ["3", "LaPush", "OPEN", "Everyday", "Crab pots: Open Dec. 1 through Sept. 15 Crab gear other than pots: Open year-round"],
+  ["4", "Neah Bay - East of Tatoosh-Bonilla line", "OPEN", "Everyday", "Open daily from October 1 through December 31."],
+  ["4", "Neah Bay - West of Tatoosh-Bonilla line", "OPEN", "Everyday", "Crab pots: Open Dec. 1 through Sept. 15 Crab gear other than pots: Open year-round"],
+  ["5", "Sekiu and Pillar Point", "OPEN", "Everyday", "Open daily from October 1 through December 31."],
+  ["6", "East Juan de Fuca Strait, Port Angeles Harbor, Discovery Bay", "OPEN", "Everyday", "Open daily from October 1 through December 31."],
+  ["7", "South - San Juan Islands/Bellingham", "OPEN", "Everyday", "Open daily from October 1 through December 31."],
+  ["7", "North - Gulf of Georgia", "OPEN", "Everyday", "Open daily from October 1 through December 31."],
+  ["8-1", "Deception Pass - Area 8-1", "OPEN", "Everyday", "Open daily from October 10 through December 31."],
+  ["8-2", "Port Susan/Everett - Area 8-2", "OPEN", "Everyday", "Open daily from October 10 through December 31."],
+  ["9", "Admiralty Inlet", "OPEN", "Everyday", "The portion of Marine Area 9 EXCLUDING waters north of the Hood Canal bridge to a line connecting Olele Point and Foulweather Bluff. Open daily from October 1 through December 31."],
+  ["9", "Port Gamble/Port Ludlow", "OPEN", "Everyday", "The portion of Marine Area 9 north of the Hood Canal bridge to a line connecting Olele Point and Foulweather Bluff. Open daily from October 1 through December 31."],
+  ["10", "Seattle/Bremerton", "CLOSED", "None", "Closed until summer 2027."],
+  ["11", "Tacoma-Vashon Island", "CLOSED", "None", "Closed until summer 2027."],
+  ["12", "Hood Canal - North of Ayock Point", "OPEN", "Everyday", "Open daily from October 1 through December 31."],
+  ["12", "Hood Canal - South of Ayock Point", "CLOSED", "None", "Closed until further notice."],
+  ["13", "South Puget Sound", "CLOSED", "None", "Closed until further notice."]
+]

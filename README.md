@@ -10,8 +10,9 @@ Live: https://pearsondaniels.github.io/shellfish-map/ (views: `#crab`, `#clams` 
 - `images/scenes/*.webp`, `data/scenes.json`: the area drawings on Clams & Oysters and where their pins go. Add an area in `scripts/engrave.html` and redraw with `scripts/engrave.mjs`.
 - `seafloor.html`, `seafloor.js`, `images/seafloor/*.png`: the turnable seafloor (WebGL 2). Heights come from NOAA NCEI, baked by `node scripts/bake-seafloor.mjs <area>`; areas, tide levels and place names are in `data/seafloors.json`.
 - `tidechart.js`, `digcalendar.js`: the tide chart and the razor dig calendar.
+- `scripts/check_crab.py`: compares WDFW's crab table with the site every day (`.github/workflows/crab-check.yml`) and fails, so GitHub emails, when the dates need a person. After updating the dates run it with `--accept` and push.
 - `data/crab-seasons.json`: **update each June** (and whenever WDFW changes dates). Inclusive dates, Pacific time.
-- `data/razor-digs.json`: dates refresh daily from WDFW (`scripts/update_digs.py`, run by `.github/workflows/publish.yml`). If the page can't be read with confidence, the run fails, GitHub emails, and the old data stays. **Beach closures and notes are still by hand.** Test: `python3 scripts/test_update_digs.py`.
+- `data/razor-digs.json`: dates refresh daily from WDFW (`scripts/update_digs.py`, run by `.github/workflows/publish.yml`). If the page can't be read with confidence, the run fails, GitHub emails, and the old data stays. Closures and notes come from the same page's sentences; a beach only reopens when digs are listed for it. Test: `python3 scripts/test_update_digs.py`.
 - `data/razor-beaches.geojson`: the five razor beaches as shoreline lines, built once from OpenStreetMap coastline (ODbL, credited in the map attribution).
 - `data/crab-areas.geojson`: WDFW marine area polygons, fetched once (see below). Ocean areas 1–4 are clipped at 124.9°W so they hug the coast; redo the clip if you re-fetch.
 - Publishing: every push to `master` publishes to GitHub Pages.

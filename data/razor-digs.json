@@ -1,15 +1,15 @@
 {
-  "_readme": "Razor clam digs, copied from https://wdfw.wa.gov/fishing/shellfishing-regulations/razor-clams. scripts/update_digs.py refreshes 'announced', 'checked' and 'digs' daily; the beaches list is kept by hand. 'status' is 'approved' or 'tentative' as WDFW labels them. Times are the listed low tide (Pacific), heights in feet. Beach ids match data/razor-beaches.geojson. A beach's 'note' shows when it has no digs; 'closed' marks beaches WDFW has shut (toxins, low stocks).",
+  "_readme": "Razor clam digs, copied from https://wdfw.wa.gov/fishing/shellfishing-regulations/razor-clams. scripts/update_digs.py refreshes this file daily. 'status' is 'approved' or 'tentative' as WDFW labels them. Times are the listed low tide (Pacific), heights in feet. Beach ids match data/razor-beaches.geojson. A beach's 'note' shows when it has no digs; 'closed' marks beaches WDFW has shut (toxins, low stocks).",
   "announced": "2026-12-16",
   "checked": "2026-12-27",
   "source": "https://wdfw.wa.gov/fishing/shellfishing-regulations/razor-clams",
   "hours": "Noon to midnight on PM-tide digs. Best 1–2 hours before low tide.",
   "beaches": [
-    { "id": "long-beach",   "name": "Long Beach",   "label": [46.46, -124.06], "closed": true, "toxin": true, "note": "Postponed: domoic acid above DOH guidelines" },
+    { "id": "long-beach", "name": "Long Beach", "label": [46.46, -124.06], "closed": true, "toxin": true, "note": "Postponed: domoic acid above DOH guidelines" },
     { "id": "twin-harbors", "name": "Twin Harbors", "label": [46.82, -124.11] },
-    { "id": "copalis",      "name": "Copalis",      "label": [47.03, -124.17], "note": "Fewer dig days this season (low stock)" },
-    { "id": "mocrocks",     "name": "Mocrocks",     "label": [47.18, -124.21], "note": "Fewer dig days this season (low stock)" },
-    { "id": "kalaloch",     "name": "Kalaloch",     "label": [47.60, -124.38], "closed": true, "note": "Not open: depressed clam population" }
+    { "id": "copalis", "name": "Copalis", "label": [47.03, -124.17], "note": "Fewer dig days this season (low stock)" },
+    { "id": "mocrocks", "name": "Mocrocks", "label": [47.18, -124.21], "note": "Fewer dig days this season (low stock)" },
+    { "id": "kalaloch", "name": "Kalaloch", "label": [47.6, -124.38], "closed": true, "note": "Not open: depressed clam population" }
   ],
   "digs": [
     { "date": "2026-12-21", "low": "16:13", "ft": -0.6, "status": "approved", "beaches": ["twin-harbors"] },

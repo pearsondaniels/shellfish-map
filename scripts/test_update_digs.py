@@ -2,15 +2,15 @@ import datetime as dt
 import json
 import unittest
 
-from update_digs import FILE, Unsure, check, parse, write
+from update_digs import FILE, Unsure, beach_news, check, parse, write
 
 OK = 'The following digs (noon to midnight only) will proceed as scheduled:'
 TODAY = dt.date(2026, 12, 27)
 
 
-def page(lines, intro=OK, head='WDFW approves digs', date='Dec. 16, 2026'):
+def page(lines, intro=OK, head='WDFW approves digs', date='Dec. 16, 2026', say=''):
     return (f'<main><h2>{head}</h2><p><strong>{date}</strong></p><p>{intro}</p><ul>'
-            + ''.join(f'<li>{l}</li>' for l in lines) + '</ul></main>')
+            + ''.join(f'<li>{l}</li>' for l in lines) + f'</ul><p>{say}</p></main>')
 
 
 OLD = {'announced': '2026-12-16', 'digs': [{'date': '2026-12-28'}], 'beaches': [
@@ -41,8 +41,9 @@ class Parsing(unittest.TestCase):
 
 class Checking(unittest.TestCase):
     def run_check(self, *a, **k):
-        announced, digs, heads = parse(page(*a, **k))
-        check(OLD, announced, digs, heads, TODAY)
+        announced, digs, said = parse(page(*a, **k))
+        check(OLD, announced, digs, TODAY)
+        return {b['id']: b for b in beach_news(OLD, digs, said, TODAY)}
 
     def test_normal(self):
         self.run_check(['Dec. 28, Monday, 5:02 p.m.; -1.3 feet; Copalis'])
@@ -50,18 +51,35 @@ class Checking(unittest.TestCase):
     def test_stops(self):
         good = 'Dec. 28, Monday, 5:02 p.m.; -1.3 feet; Copalis'
         for name, a, k in [
-            ('closed beach reopened', [good.replace('Copalis', 'Long Beach')], {}), ('digs vanished', [], {}),
+            ('digs at a beach the text closes', [good], {'say': 'Copalis is closed until further notice.'}), ('digs vanished', [], {}),
             ('duplicate', [good, good], {}), ('older notice', [good], {'date': 'Dec. 1, 2026'}),
             ('headline closes beach', [good], {'head': 'Copalis digs postponed'}),
         ]:
             with self.subTest(name), self.assertRaises(Unsure):
                 self.run_check(a, **k)
 
-    def test_write_keeps_hand_edited_parts(self):
+    def test_beaches(self):
+        good = 'Dec. 28, Monday, 5:02 p.m.; -1.3 feet; Copalis'
+        got = self.run_check([good], say='Digging at Long Beach is closed until further notice after tests for domoic acid.')
+        self.assertEqual((got['long-beach']['closed'], got['long-beach']['toxin']), (True, True))
+        self.assertNotIn('closed', got['copalis'])
+        # digs listed again: opens by itself
+        self.assertNotIn('closed', self.run_check([good.replace('Copalis', 'Long Beach')])['long-beach'])
+        # no digs and no word: stays closed
+        self.assertTrue(self.run_check([good])['long-beach']['closed'])
+        # a mixed sentence and "not open for every date" don't close a beach
+        self.assertNotIn('closed', self.run_check([good], say='Digs at Copalis only, as Long Beach is closed. Copalis is not open for every digging date.')['copalis'])
+        # newly closed, for stock
+        got = self.run_check([good.replace('Copalis', 'Long Beach')], say='Copalis won’t be open due to depressed populations.')
+        self.assertEqual(got['copalis']['note'], 'Not open: depressed clam population')
+        self.assertNotIn('toxin', got['copalis'])
+
+    def test_write(self):
         raw = FILE.read_text()
+        old = json.loads(raw)
         announced, digs, _ = parse(page(['Dec. 28, Monday, 5:02 p.m.; -1.3 feet; Copalis']))
-        new = json.loads(write(raw, announced, digs, TODAY))
-        self.assertEqual(new['beaches'], json.loads(raw)['beaches'])
+        new = json.loads(write(raw, announced, digs, old['beaches'], TODAY))
+        self.assertEqual(new['beaches'], old['beaches'])
         self.assertEqual((new['checked'], len(new['digs'])), ('2026-12-27', 1))
 
 

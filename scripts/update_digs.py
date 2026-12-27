@@ -2,7 +2,7 @@
 """Refresh data/razor-digs.json from WDFW's razor clam page.
 
 A wrong dig date could get someone fined or sick, so anything unexpected stops the update: the old file stays
-as it was, and the failed GitHub Actions run sends an email. Beach closures and notes in the file are still edited by hand.
+as it was, and the failed GitHub Actions run sends an email. Which beaches are closed, and why, is read from the page's sentences.
 
   python3 scripts/update_digs.py              fetch and update
   python3 scripts/update_digs.py page.html    read a saved page instead
@@ -23,6 +23,10 @@ MONTHS = {m: i + 1 for i, m in enumerate('jan feb mar apr may jun jul aug sep oc
 DAYS = 'monday tuesday wednesday thursday friday saturday sunday'.split()
 MONTH = r'(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?'
 STOPPED = re.compile(r'postpone|cancel|closed|closure|delay|suspend|on hold', re.I)
+
+
+SHUT = re.compile(STOPPED.pattern + r"|(?:won.t|will not) be open|not open(?! (?:for |on )?every)", re.I)
+TOXIN = re.compile(r'domoic|toxin', re.I)
 
 
 class Unsure(Exception):
@@ -94,36 +98,59 @@ def parse(page):
             intro = text
         elif re.match(MONTH + r' \d', text):
             digs.append({**parse_dig(text, announced), 'status': section_status(intro)})
-    headlines = [t for tag, t in items if tag in ('h2', 'h3') and STOPPED.search(t)]
-    return announced, digs, headlines
+    said = [s for tag, t in items if tag != 'li' for s in re.split(r'(?<=[.!?]) +', t)]
+    return announced, digs, said
 
 
-def check(old, announced, digs, headlines, today):
+def beach_news(old, digs, said, today):
+    """Each beach with its closure and note as the page tells it. A beach is only ever opened by having digs listed."""
+    listed = {b for d in digs if d['date'] >= today.isoformat() for b in d['beaches']}
+    names = {b['id']: re.compile(r'\b' + re.escape(b['name']), re.I) for b in old['beaches']}
+    named = lambda s: {i for i, r in names.items() if r.search(s)}
+    out = []
+    for b in old['beaches']:
+        mine = [s for s in said if b['id'] in named(s)]
+        # "Copalis and Mocrocks only; Long Beach is closed" says nothing certain about Copalis, so skip sentences that mix
+        shut = [s for s in mine if SHUT.search(s) and (named(s) == {b['id']} or not named(s) & listed)]
+        new = {k: b[k] for k in ('id', 'name', 'label') if k in b}
+        if b['id'] in listed:
+            if shut:
+                raise Unsure(f"{b['name']} has digs listed, but the page also says: {shut[0]!r}")
+        elif shut:
+            new['closed'] = True
+            if any(TOXIN.search(s) for s in shut):
+                new.update(toxin=True, note='Postponed: domoic acid above DOH guidelines')
+            elif any(re.search(r'depress|population|abundance', s, re.I) for s in shut):
+                new['note'] = 'Not open: depressed clam population'
+            else:
+                new['note'] = 'Closed: see WDFW for why'
+        elif b.get('closed'):
+            new = dict(b)   # no digs and no word: stay closed
+        if not new.get('closed') and any(re.search(r'fewer dig', s, re.I) for s in mine):
+            new['note'] = 'Fewer dig days this season (low stock)'
+        out.append(new)
+    return out
+
+
+def check(old, announced, digs, today):
     if announced > today or announced.isoformat() < old['announced']:
         raise Unsure(f'announcement date {announced} is in the future or older than ours')
     if len({d['date'] for d in digs}) != len(digs):
         raise Unsure('the same date is listed twice')
-    ahead = [d for d in digs if d['date'] >= today.isoformat()]
     if not digs and any(d['date'] >= today.isoformat() for d in old['digs']):
         raise Unsure('the page lists no digs, but ours are not over yet')
-    listed = {b for d in ahead for b in d['beaches']}
-    for b in old['beaches']:
-        if b.get('closed') and b['id'] in listed:
-            raise Unsure(f"{b['name']} has digs again; clear its closed flag and note by hand")
-        if not b.get('closed') and b['id'] in listed:
-            for h in headlines:
-                if b['name'].lower() in h.lower():
-                    raise Unsure(f"{b['name']} has digs listed, but a headline says: {h!r}")
 
 
-def write(raw, announced, digs, today):
-    """Edit only the parts we own, so the hand-kept notes and layout survive."""
+def write(raw, announced, digs, beaches, today):
+    """Edit only the parts we own, so the layout survives."""
     line = lambda d: ('    { "date": "%s", "low": "%s", "ft": %.1f, "status": "%s", "beaches": %s }'
                       % (d['date'], d['low'], d['ft'] + 0.0, d['status'], json.dumps(d['beaches'])))
+    spot = lambda b: '    { ' + ', '.join(f'{json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}' for k, v in b.items()) + ' }'
+    raw, m = re.subn(r'(?s)"beaches": \[\n.*?\n  \],', lambda _: '"beaches": [\n' + ',\n'.join(map(spot, beaches)) + '\n  ],', raw)
     raw, n = re.subn(r'"announced": "[^"]*"', f'"announced": "{announced}"', raw)
     raw, k = re.subn(r'"checked": "[^"]*"', f'"checked": "{today}"', raw)
     raw, j = re.subn(r'(?s)"digs": \[.*\]\n\}', lambda _: '"digs": [\n' + ',\n'.join(map(line, digs)) + '\n  ]\n}', raw)
-    if (n, k, j) != (1, 1, 1):
+    if (m, n, k, j) != (1, 1, 1, 1):
         raise Unsure('razor-digs.json has an unexpected layout')
     json.loads(raw)
     return raw
@@ -139,13 +166,16 @@ def main():
     today = dt.datetime.now(ZoneInfo('America/Los_Angeles')).date()
     raw = FILE.read_text()
     old = json.loads(raw)
-    announced, digs, headlines = parse(page)
-    check(old, announced, digs, headlines, today)
+    announced, digs, said = parse(page)
+    check(old, announced, digs, today)
+    beaches = beach_news(old, digs, said, today)
+    for a, b in zip(old['beaches'], beaches):
+        if a != b: print(f"{b['name']}: {a.get('note') or 'no note'} -> {'closed, ' if b.get('closed') else 'not closed, '}{b.get('note') or 'no note'}")
     key = lambda d: (d['date'], d['low'], d['ft'], d['status'], tuple(d['beaches']))
     before, after = {key(d) for d in old['digs']}, {key(d) for d in digs}
     for d in sorted(before - after): print('removed', *d)
     for d in sorted(after - before): print('added  ', *d)
-    FILE.write_text(write(raw, announced, digs or old['digs'], today))
+    FILE.write_text(write(raw, announced, digs or old['digs'], beaches, today))
     print(f'{len(digs)} digs, announced {announced}, checked {today}')
 
 

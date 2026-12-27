@@ -1,0 +1,17 @@
+name: Crab dates check
+# Separate from Publish, so a crab change never holds up the razor clam refresh. It fails, and GitHub emails, until
+# data/crab-seasons.json is dealt with and scripts/check_crab.py --accept is run.
+on:
+  schedule:
+    - cron: '47 16 * * *' # daily, about 9-10 am Pacific
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test_check_crab.py
+      - run: python3 scripts/check_crab.py
