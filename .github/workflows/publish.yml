@@ -35,6 +35,8 @@ jobs:
           git push -q
       - name: Collect site files
         run: mkdir _site && cp -r index.html guide.html seafloor.html seafloor.js app.js tidechart.js digcalendar.js printmap.js specimen.css icon.svg data images fonts vendor _site/
+      - name: Give scripts and styles a new address each time, so phones never mix old and new
+        run: sed -i -E "s#((src|href)=\"[a-z]+\.(js|css))\"#\1?v=${GITHUB_SHA::8}\"#g" _site/*.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
       - id: deploy

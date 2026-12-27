@@ -90,7 +90,7 @@
 
   /* ---------- layer ---------- */
   L.PrintMap = L.GridLayer.extend({
-    options: { tileSize: SIZE, minZoom: 6, maxZoom: 15, keepBuffer: 1, updateWhenZooming: false, attribution: 'Depth and terrain: <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>' },
+    options: { tileSize: SIZE, minZoom: 6, maxZoom: 15, keepBuffer: 1, updateWhenZooming: true, attribution: 'Depth and terrain: <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>' },
 
     /** areas: [{ rings: [[[lon, lat], …], …], closed: bool }], or null. plain: one flat blue instead of depth tints. */
     setAreas(areas, plain) {

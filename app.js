@@ -39,11 +39,68 @@
   }
 
   /* ---------- map ---------- */
-  const map = L.map('map', { minZoom: 6, maxZoom: 13, maxBounds: [[44, -131], [50.5, -118]], zoomSnap: 0.25, zoomDelta: 1, wheelPxPerZoomLevel: 90, zoomControl: false, maxBoundsViscosity: 0.8, zoomAnimation: true, fadeAnimation: false }).fitBounds(HOME);
+  const map = L.map('map', { minZoom: 6, maxZoom: 13, maxBounds: [[44, -131], [50.5, -118]], zoomSnap: 0.25, zoomDelta: 1, scrollWheelZoom: false, zoomControl: false, maxBoundsViscosity: 0.8, zoomAnimation: true, fadeAnimation: false }).fitBounds(HOME);
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
   L.control.zoom({ position: 'bottomleft' }).addTo(map);
   const print = new L.PrintMap();   // goes on the map once the view, and for crab its areas, are known, so it is drawn only once
   map.createPane('beaches').style.zIndex = 450;
+  // Outlines and dots are drawn a little past the view, and Leaflet only redraws them when a move ends, so a long glide ran off the edge.
+  // Redraw as soon as the view reaches past what is drawn.
+  L.Renderer.mergeOptions({ padding: 0.4 });
+  const sheets = new Set();
+  map.on('layeradd', (e) => { if (e.layer instanceof L.Renderer) sheets.add(e.layer); });
+  map.on('layerremove', (e) => sheets.delete(e.layer));
+  map.on('move', () => {
+    if (map._animatingZoom) return;
+    const size = map.getSize(), center = map.getCenter(), zoom = map.getZoom();
+    for (const r of sheets) {
+      const off = map.project(center, r._zoom).subtract(map.project(r._center, r._zoom)), k = 0.5 / map.getZoomScale(zoom, r._zoom), reach = 0.5 + r.options.padding;
+      if (Math.abs(off.x) + size.x * k <= size.x * reach && Math.abs(off.y) + size.y * k <= size.y * reach) continue;
+      r._onZoomEnd();   // work out every shape's place at this zoom, then draw once
+      r._update();
+      r._updateTransform(center, zoom);
+    }
+  });
+  // Trackpad and wheel zoom that follows the fingers and holds the place under the cursor. Leaflet's own gathers the scroll and jumps in steps.
+  (function () {
+    const box = map.getContainer(), mac = !matchMedia('(pointer: coarse)').matches;
+    let target = 0, zoom = 0, at = null, spot = null, frame = 0, last = 0, idle, pinched = 0;
+    const limit = (z) => Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), z));
+    function begin(e) {
+      const p = map.mouseEventToContainerPoint(e);
+      if (!frame && !idle) {
+        if (map._animatingZoom) map._onZoomTransitionEnd();   // finish a button's zoom first
+        map._stop();   // not stop(), which also snaps to a quarter step partway through the gesture
+        map._moveStart(true, false); target = zoom = map.getZoom(); }
+      if (!at || !p.equals(at)) { at = p; spot = map.containerPointToLatLng(p); }
+      clearTimeout(idle); idle = setTimeout(end, 160);
+      if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); }
+    }
+    function step(now) {
+      const left = target - zoom;
+      zoom = Math.abs(left) < 0.002 ? target : zoom + left * (1 - Math.exp(-Math.min(34, Math.max(1, now - last)) / 45));
+      last = now;
+      const middle = map.unproject(map.project(spot, zoom).subtract(at.subtract(map.getSize().divideBy(2))), zoom);
+      map._move(map._limitCenter(middle, zoom, map.options.maxBounds), zoom, { pinch: true, round: false });
+      frame = zoom === target ? 0 : requestAnimationFrame(step);
+    }
+    function end() {
+      if (frame) { idle = setTimeout(end, 60); return; }
+      idle = 0; at = null;
+      map._moveEnd(true);
+    }
+    box.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      begin(e);
+      const px = Math.max(-150, Math.min(150, e.deltaY * (e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? 300 : 1)));
+      target = limit(target - px * (e.ctrlKey ? 0.02 : 0.006));   // browsers report a pinch as a wheel with Ctrl held
+    }, { passive: false });
+    if (mac) {   // Safari has its own pinch events
+      box.addEventListener('gesturestart', (e) => { e.preventDefault(); begin(e); pinched = target; });
+      box.addEventListener('gesturechange', (e) => { e.preventDefault(); begin(e); target = limit(pinched + Math.log2(e.scale) * 1.3); });
+      box.addEventListener('gestureend', (e) => e.preventDefault());
+    }
+  })();
   // On touch screens one finger scrolls the page and two move or zoom the map. A sideways drag can only be meant for the map, so that one gets a hint.
   if (matchMedia('(pointer: coarse)').matches) {
     map.dragging.disable();
@@ -302,11 +359,49 @@
     return 'Closed for the season';
   }
 
-  // Marks are ink on paper, told apart by shape so they don't rely on color.
-  function beachIcon(kind) {
-    const big = kind === 'open' || kind === 'cond';
-    return L.divIcon({ className: 'pin-box', html: '<i class="pin ' + kind + '"></i>', iconSize: big ? [26, 26] : [18, 18] });
+  // Marks are ink on paper, told apart by shape so they don't rely on color. All of them are painted on one canvas that moves as a
+  // piece: hundreds of separate elements made pinching lag on phones. The sizes match .pin in specimen.css, which the legend uses.
+  const dots = L.canvas({ pane: 'beaches', padding: 0.4 });
+  const DOT = { open: [17, 9], cond: [17, 9], tox: [13, 7], season: [9, 4] };   // width up close, and zoomed out
+  const BeachDot = L.CircleMarker.extend({
+    options: { renderer: dots, radius: 14, interactive: false },
+    _updatePath() {
+      const g = dots._ctx;
+      if (!dots._drawing || this._empty()) return;
+      const { kind, on, away } = this.options, far = map.getZoom() < 10, { x, y } = this._point;
+      const w = far ? 1.2 : kind === 'season' ? 1.5 : 2, R = (on && far ? 13 : DOT[kind][far ? 1 : 0]) / 2, halo = on ? 1.5 : far ? 1 : 1.5;
+      const ring = (from, to, color) => { g.beginPath(); g.arc(x, y, (from + to) / 2, 0, 7); g.lineWidth = to - from; g.strokeStyle = color; g.stroke(); };   // side by side, never stacked, so faded marks stay clean
+      g.save();
+      g.globalAlpha = away && !on ? 0.4 : 1;
+      if (on) ring(R + halo, R + (far ? 3.5 : 4), INK);
+      ring(R, R + halo, PAPER); ring(R - w, R, INK);
+      const half = (from, to, color) => { g.beginPath(); g.arc(x, y, R - w, from, to); g.fillStyle = color; g.fill(); }, fill = kind === 'tox' ? CORAL : kind === 'open' ? GOLD : PAPER;
+      if (kind === 'cond') { half(Math.PI / 2, Math.PI * 1.5, GOLD); half(-Math.PI / 2, Math.PI / 2, PAPER); } else half(0, 7, fill);
+      if (kind === 'tox' && !far) { const c = (R - w) * 0.72; g.beginPath(); g.moveTo(x - c, y - c); g.lineTo(x + c, y + c); g.moveTo(x + c, y - c); g.lineTo(x - c, y + c); g.lineWidth = 1.6; g.strokeStyle = INK; g.stroke(); }
+      g.restore();
+    },
+    mark(on, away) {
+      if (on === this.options.on && away === this.options.away) return;
+      this.options.on = on; this.options.away = away;
+      if (!this._map) return;
+      if (on) this.bringToFront(); else this.redraw();
+    }
+  });
+  // The canvas lets taps through, so find what is under the finger here: a beach within reach, else the area it falls in.
+  function under(e) {
+    let best = null, near = 1;
+    for (const m of markersByKey.values()) {
+      const d = map.latLngToContainerPoint(m.getLatLng()).distanceTo(e.containerPoint) / (goes(m.beach) ? 14 : 9);
+      if (d < near) { near = d; best = m.beach; }
+    }
+    return { beach: best, area: best ? best.area : AREAS.find((a) => a.ring && within(a.ring, e.latlng.lng, e.latlng.lat)) };
   }
+  map.on('click', (e) => { if (view !== 'clams') return; const { beach, area: a } = under(e); if (beach) pickBeach(beach); else if (a) pickArea(a); });
+  if (matchMedia('(hover: hover)').matches) map.on('mousemove', (e) => {
+    const box = map.getContainer(), at = view === 'clams' ? under(e) : {};
+    box.style.cursor = at.area ? 'pointer' : '';
+    box.title = at.beach ? at.beach.name + ': ' + statusLabel(at.beach).toLowerCase() : '';
+  });
   const markersByKey = new Map();
   const onZoom = () => { for (const el of [map.getContainer(), $('legend')]) el.classList.toggle('far', map.getZoom() < 10); };   // the legend shows the pins as drawn
   map.on('zoomend', onZoom);
@@ -395,9 +490,8 @@
       markersByKey.clear();
       const order = ['season', 'tox', 'cond', 'open'];   // open drawn last = on top
       beaches.slice().sort((x, y) => order.indexOf(x.kind) - order.indexOf(y.kind)).forEach((b) => {
-        const m = L.marker([b.lat, b.lon], { pane: 'beaches', icon: beachIcon(b.kind), zIndexOffset: order.indexOf(b.kind) * 1000,
-          title: b.name + ': ' + statusLabel(b).toLowerCase(), keyboard: b.kind === 'open' || b.kind === 'cond' })
-          .on('click', () => pickBeach(b));
+        const m = new BeachDot([b.lat, b.lon], { kind: b.kind });
+        m.beach = b;
         m.addTo(groups.clams);
         markersByKey.set(b.key, m);
       });
@@ -458,7 +552,7 @@
       btn.setAttribute('aria-label', a.name + ', ' + a.beaches.filter(goes).length + ' open');
       btn.addEventListener('click', () => pickArea(a));
       a.button = btn;
-      a.frame = L.polygon(a.ring.map(([x, y]) => [y, x]), Object.assign({ className: 'frame', color: INK, fillColor: GOLD }, IDLE)).on('click', () => pickArea(a)).addTo(groups.clams);
+      a.frame = L.polygon(a.ring.map(([x, y]) => [y, x]), Object.assign({ className: 'frame', color: INK, fillColor: GOLD, interactive: false }, IDLE)).addTo(groups.clams);
       a.sign = L.marker(a.tag, { icon: L.divIcon({ className: 'area-tag', html: '<span>' + esc(a.label || a.short || a.name) + '</span>', iconSize: [0, 0] }), keyboard: false, zIndexOffset: 5000 }).on('click', () => pickArea(a)).addTo(groups.clams);
       return btn;
     }));
@@ -517,7 +611,7 @@
     if (b) $('beach-card').innerHTML = beachPopup(b);
     for (const s of area.spots) s.btn.setAttribute('aria-pressed', s.b === b);
     for (const tr of $('beach-table').querySelectorAll('tbody tr')) { const on = !!b && tr.dataset.key === b.key; tr.classList.toggle('on', on); if (on) tr.hidden = false; }
-    for (const [key, m] of markersByKey) { const el = m.getElement(); if (el) { el.classList.toggle('on', !!b && key === b.key); el.classList.toggle('away', !area.keys.has(key)); } }
+    for (const [key, m] of markersByKey) m.mark(!!b && key === b.key, !area.keys.has(key));
     if (b && view === 'clams' && !moving && !map.getBounds().contains([b.lat, b.lon])) map.panTo([b.lat, b.lon], { duration: 0.8 });
   }
 
@@ -542,7 +636,7 @@
     $('compass').innerHTML = compass(p);
     const img = $('art-img');
     img.width = p.width; img.height = p.height;
-    img.src = 'images/scenes/' + a.id + '.webp';
+    img.src = 'images/scenes/' + a.id + '.webp?v=' + p.v;   // so a phone never keeps an old drawing
     img.alt = 'Drawing of ' + a.name + ' seen from the ' + (a.from || 'southeast');
     const world = 256 * 2 ** p.zoom, N = Math.sqrt(p.seen.length);
     for (const b of a.beaches) {
