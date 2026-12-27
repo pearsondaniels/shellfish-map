@@ -346,18 +346,20 @@ footer p { margin-top: 14px; max-width: 72ch; }
 .stage { position: absolute; inset: 0; z-index: 1; background: var(--cream); }
 .stage[hidden] { display: none; }
 .field.floor #map { visibility: hidden; } .field.floor #legend, .field:not(.floor) #under-sea { display: none; }
-#seas { position: absolute; left: 14px; top: 14px; z-index: 1; display: flex; gap: 6px; }
-#seas a { padding: 5px 11px 6px; font-size: 13.5px; text-decoration: none; background: var(--cream); border: var(--outline); border-radius: 10px; } #seas a[aria-current] { background: var(--sea-3); box-shadow: inset 0 0 0 1px var(--ink); }
+#seas { position: absolute; left: 14px; top: 14px; z-index: 1; }
+#seas:empty { display: none; } #seas p { margin: 0 0 5px 1px; } #seas .flip { width: max-content; background: var(--cream); }
 .crab-pick { display: none; }
 .sect > div:has(> #crab-title) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
-@media (max-width: 620px) { .field.floor .window { height: 56vh; } .crab-pick:not([hidden]) { display: flex; } #seas { left: 10px; top: 10px; flex-direction: column; align-items: flex-start; } .tools { right: 10px; top: 10px; } }
-#sea { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; } #sea:active { cursor: grabbing; }
+@media (max-width: 620px) { .field.floor .window { height: 56vh; } .crab-pick:not([hidden]) { display: flex; } #seas { left: 10px; top: 10px; } .tools { right: 10px; top: 10px; } }
+#sea { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; } #sea:active { cursor: grabbing; }
 #over { position: absolute; inset: 0; pointer-events: none; }
 .stage:has(#sea-wait:not([hidden])) :is(#sea, #over) { visibility: hidden; }   /* the canvas is black until its first drawing */
 .stage:has(#sea-wait:not([hidden])) :is(.tools, #spot) { display: none; }
-.sign, #pot { position: absolute; left: 0; top: 0; }
+.sign { position: absolute; left: 0; top: 0; }
 .sign span { position: absolute; transform: translate(-50%, -50%); padding: 0 5px 1px; white-space: nowrap; font: 500 12px/1.35 var(--font); background: rgba(245,240,230,.86); border-radius: 5px; }
-#pot::before { content: ""; position: absolute; width: 11px; height: 11px; margin: -7px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--cream); box-shadow: 0 0 0 2px var(--cream), 0 0 0 3.5px var(--ink); }
+#pot { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; } #pot[hidden] { display: none; }
+#pot-halo { fill: var(--cream); opacity: .9; } #pot-disc { fill: #fff; stroke: var(--ink); stroke-width: 1.5; } #pot-dot { fill: var(--ink); }
+#pot-foot { fill: var(--coral); fill-opacity: .35; stroke: var(--ink); stroke-width: 1.1; }
 #depth { pointer-events: none; }
 .tools { position: absolute; right: 14px; top: 14px; display: grid; gap: 7px; justify-items: end; }
 .tools button { min-width: 34px; height: 34px; padding: 0 10px; text-align: center; font-size: 13.5px; background: var(--cream); border: var(--outline); border-radius: 10px; }

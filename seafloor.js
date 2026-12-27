@@ -19,7 +19,7 @@
     document.getElementById('sea-wait').hidden = false; document.getElementById('sea-wait').textContent = 'Drawing the seafloor…';
     document.getElementById('spot').innerHTML = HINT;
     for (const el of document.querySelectorAll('#over .sign')) el.remove();
-    document.getElementById('pot').hidden = document.getElementById('depth').hidden = true;
+    document.getElementById('pot').setAttribute('hidden', ''); document.getElementById('depth').hidden = true;
     try {
       const list = await json('data/seafloors.json');
       if (mine === turn) await start(id, list[id], canvas, near, () => mine === turn);
@@ -198,8 +198,24 @@
       const [x, y] = project([s.at[0], s.at[1], rise(height(...s.at))]), w = s.half || (s.half = s.el.firstChild.offsetWidth / 2 + 3);
       if (taken.some((t) => Math.abs(t[0] - x) < t[2] + w && Math.abs(t[1] - y) < 19)) s.el.hidden = true; else taken.push([x, y, w]);
     }
-    if (pot) put($('pot'), pot);
+    if (pot) buoy();
     $('north').style.transform = 'rotate(' + view.turn + 'deg)';
+  }
+  // The marked spot: a disc lying flat on the water, and a clear column from it down to the exact place on the seafloor.
+  // Real circles in the scene, so they tilt and turn with it; always the same size on screen.
+  function buoy() {
+    const [x, y] = pot, low = rise(height(x, y)), top = Math.max(0, low), px = span() / view.zoom / Ht;
+    const ring = (z, r) => Array.from({ length: 48 }, (_, i) => project([x + Math.cos(i * Math.PI / 24) * r * px, y + Math.sin(i * Math.PI / 24) * r * px, z]));
+    const path = (pts) => 'M' + pts.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
+    const part = (id, d) => $(id).setAttribute('d', d), deck = ring(top, 7), foot = ring(low, 4.8), under = ring(top, 4.8);
+    part('pot-halo', path(ring(top, 9)) + 'Z'); part('pot-disc', path(deck) + 'Z'); part('pot-dot', path(ring(top, 2.3)) + 'Z');
+    const wet = low < 0;
+    part('pot-foot', wet ? path(foot) + 'Z' : '');
+    // The column's outline: down one side, round the near half of the foot, and up the other
+    const l = foot.reduce((a, p, i) => (p[0] < foot[a][0] ? i : a), 0), r = foot.reduce((a, p, i) => (p[0] > foot[a][0] ? i : a), 0);
+    const walk = (dir) => { const o = []; for (let i = l; ; i = (i + dir + 48) % 48) { o.push(foot[i]); if (i === r) return o; } }, low1 = walk(1), low2 = walk(-1), sum = (o) => o.reduce((a, p) => a + p[1], 0) / o.length;
+    part('pot-column', wet ? path([under[l], ...(sum(low1) > sum(low2) ? low1 : low2), under[r]]) + 'Z' : '');
+    const shade = $('pot-shade'); shade.setAttribute('x1', foot[l][0]); shade.setAttribute('x2', foot[r][0]);
   }
   const ask = () => { if (!dirty) { dirty = true; requestAnimationFrame(draw); } };
   const put = (el, [x, y]) => { const [px, py] = project([x, y, rise(height(x, y))]); el.style.transform = 'translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px)'; el.hidden = px < 0 || py < 0 || px > W || py > Ht; };
@@ -213,7 +229,7 @@
     if (!p) { tip.hidden = true; return; }
     const h = height(...p);
     if (!keep) { tip.hidden = false; tip.textContent = words(h); tip.style.left = Math.min(W - tip.offsetWidth - 6, px + 14) + 'px'; tip.style.top = Math.max(6, py - 34) + 'px'; return; }
-    pot = p; $('pot').hidden = false;
+    pot = p; $('pot').removeAttribute('hidden');
     const [lat, lon] = latlon(...p), good = -h >= band[0] && -h <= band[1];
     $('spot').innerHTML = '<div class="sp"><p class="id"><span>' + lat.toFixed(4) + 'N ' + Math.abs(lon).toFixed(4) + 'W</span></p><p class="name">' + words(h) + '</p><p class="status">' +
       (h > 0 ? '' : good ? '<i class="pin open"></i>In your pot depths' : 'Outside your pot depths') + '</p><p class="st">' + (h > 0 ? '' : 'At low water. About ' + Math.round(AREA.high - h) + ' ft at high tide.') + '</p></div>';
@@ -237,13 +253,13 @@
     if (pts.size === 1) {
       moved += Math.hypot(p[0] - was[0], p[1] - was[1]);
       if (moved < 4) return;
-      if (e.pointerType === 'touch') spin(p[0] - was[0], 0);
+// (on a touch screen, one finger moves)
       else if (!(e.shiftKey || e.buttons === 2)) slide(...was, ...p); else spin(p[0] - was[0], p[1] - was[1]);
       settle();
     } else if (pts.size === 2) {
       moved = 99;
       const [a, b] = [...pts.values()], grip = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], a: Math.atan2(b[1] - a[1], b[0] - a[0]) };
-      if (pinch) { camera(); slide(...pinch.c, ...grip.c); let t = grip.a - pinch.a; if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; view.turn += t / rad; zoomAt(grip.d / pinch.d, ...grip.c); }
+      if (pinch) { spin(0, grip.c[1] - pinch.c[1]); let t = grip.a - pinch.a; if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; view.turn += t / rad; zoomAt(grip.d / pinch.d, ...grip.c); }
       pinch = grip;
     }
   });
@@ -251,8 +267,9 @@
   canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
   canvas.addEventListener('pointerleave', () => { $('depth').hidden = true; });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  // On a touch screen one finger sideways turns the block and up or down scrolls the page, as on the flat maps; two fingers move, pinch and twist.
-  for (const n of ['touchstart', 'touchmove']) canvas.addEventListener(n, (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+  // On a touch screen one finger moves; two fingers twist to turn, slide up or down to tilt, and pinch to zoom, all at once.
+  // The browser must keep out of it entirely, or it takes the touch over partway through.
+  for (const n of ['touchstart', 'touchmove']) canvas.addEventListener(n, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   // With a trackpad:
   // drag moves; two fingers up or down, or a pinch, zooms; Shift turns. Browsers report a pinch as a wheel with Ctrl held; Safari has its own gesture events.
   canvas.addEventListener('wheel', (e) => {
@@ -285,7 +302,6 @@
   $('z-in').onclick = () => glide(Object.assign({}, view, { zoom: clamp(view.zoom * 1.6, 0.6, 16) }));
   $('z-out').onclick = () => glide(Object.assign({}, view, { zoom: clamp(view.zoom / 1.6, 0.6, 16) }));
   $('home').onclick = () => glide(HOME);
-  $('above').onclick = () => glide(view.zoom < 1.3 ? { tilt: 89, turn: 0, x: 0.5, y: aspect / 2, zoom: span() * 1.12 / spanAt(0, 89) } : Object.assign({}, view, { tilt: 89, turn: 0 }));
   const lo = $('lo'), hi = $('hi');
   function slideBand(e) {
     let a = +lo.value, b = +hi.value;

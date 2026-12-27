@@ -201,9 +201,11 @@
   function showMap() { $('map-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 
   /* ---------- the seafloor: a second view of the crab map, in the same frame ---------- */
-  // #seafloor/<crab area>[/<seafloor>]. The seafloors that cover each crab area, the fullest first; the outer coast has none.
-  const SEAS = { '8-2': ['edmonds-everett', 'skagit'], '9': ['edmonds-everett', 'port-townsend'], '10': ['seattle'], '11': ['tacoma'], '12': ['hood-canal'], '13': ['south-sound'], '8-1': ['skagit'], '7': ['san-juans', 'bellingham'], '6': ['port-angeles', 'port-townsend'] };
-  const SEA_NAMES = { 'edmonds-everett': 'Edmonds to Everett', skagit: 'Skagit', 'port-townsend': 'Port Townsend', 'san-juans': 'San Juans', bellingham: 'Bellingham', 'port-angeles': 'Port Angeles' };
+  // #seafloor/<crab area>[/<seafloor>]. The seafloor drawings don't follow the crab areas' edges, so some areas take two:
+  // each is listed with the part of the area it shows. The outer coast has none.
+  const PARTS = { '8-2': { 'edmonds-everett': 'Everett', skagit: 'Port Susan' }, '9': { 'edmonds-everett': 'Edmonds', 'port-townsend': 'Port Townsend' }, '10': { seattle: '' }, '11': { tacoma: '' }, '12': { 'hood-canal': '' }, '13': { 'south-sound': '' },
+    '8-1': { skagit: '' }, '7': { 'san-juans': 'San Juans', bellingham: 'Bellingham' }, '6': { 'port-angeles': 'Port Angeles', 'port-townsend': 'Discovery Bay' } };
+  const SEAS = Object.fromEntries(Object.entries(PARTS).map(([id, p]) => [id, Object.keys(p)]));
   const shared = (sea) => Object.values(SEAS).filter((s) => s.includes(sea)).length > 1;
   const onFloor = () => /^#seafloor(\/|$)/.test(location.hash);
   let floor = false, crabPick = null, mapPick = null, crabList = null;   // crabPick: the area last chosen on the map, in the list or on the seafloor
@@ -234,7 +236,7 @@
     $('crab-now').hidden = false;
     $('crab-now').textContent = st.open ? 'Open through ' + st.end.replace(/, \d{4}$/, '') + (st.window.openNorthOf || st.window.openWestOf ? ', ' + st.note[0].toLowerCase() + st.note.slice(1) : '') : st.detail && /^Closed/.test(st.detail) ? st.detail : st.label;
     const sea = seas.includes(asked) ? asked : seas[0];
-    $('seas').replaceChildren(...(seas.length > 1 ? seas : []).map((s) => { const l = document.createElement('a'); l.href = '#seafloor/' + a.id + '/' + s; l.textContent = SEA_NAMES[s]; if (s === sea) l.setAttribute('aria-current', 'true'); return l; }));
+    $('seas').innerHTML = seas.length < 2 ? '' : '<p class="label">Area ' + a.id + ' has two parts</p><div class="flip">' + seas.map((x) => '<a href="#seafloor/' + a.id + '/' + x + '"' + (x === sea ? ' aria-current="true"' : '') + '>' + esc(PARTS[a.id][x]) + '</a>').join('') + '</div>';
     if (sea) Seafloor.open(sea, shared(sea) && sea === seas[0] ? a.label : null);
     else Seafloor.none('There’s no seafloor drawing of ' + a.short + '. They cover Puget Sound, the San Juans and the eastern Strait.');
   }

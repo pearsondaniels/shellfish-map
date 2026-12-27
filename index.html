@@ -46,13 +46,13 @@
       <div class="window"><div id="map" role="region" aria-label="Map of crab areas and shellfish beaches"></div>
         <div class="stage" id="stage" hidden><nav id="seas" aria-label="Seafloors in this area"></nav><canvas id="sea" tabindex="0" role="application" aria-label="Turnable drawing of the seafloor. Arrow keys move it, Shift with arrow keys turns and tilts it, plus and minus zoom."></canvas>
     <p id="sea-wait">Drawing the seafloor…</p>
-    <div id="over"><div id="pot" hidden></div><div id="depth" class="tip" hidden></div></div>
+    <div id="over"><svg id="pot" hidden aria-hidden="true"><defs><linearGradient id="pot-shade" gradientUnits="userSpaceOnUse" y1="0" y2="0"><stop offset="0" stop-color="#E07A5A" stop-opacity=".8"/><stop offset=".45" stop-color="#F3A48C" stop-opacity=".45"/><stop offset="1" stop-color="#E07A5A" stop-opacity=".8"/></linearGradient></defs><path id="pot-foot"/><path id="pot-column" fill="url(#pot-shade)"/><path id="pot-halo"/><path id="pot-disc"/><path id="pot-dot"/></svg><div id="depth" class="tip" hidden></div></div>
     <div class="tools">
       <div class="pair mouse"><button type="button" id="z-out" aria-label="Zoom out">−</button><button type="button" id="z-in" aria-label="Zoom in">+</button></div>
-      <button type="button" id="above">From above</button><button type="button" id="home">Reset</button>
+      <button type="button" id="home">Reset</button>
       <svg id="north" viewBox="0 0 14 22" role="img" aria-label="North"><path d="M7 1 L12 11 L7 8.5 L2 11 Z" fill="#2E4A2E"/><text x="7" y="21" text-anchor="middle" font-size="10" fill="#2E4A2E" font-family="Hanken Grotesk">N</text></svg>
     </div>
-    <div id="spot" class="specimen"><p class="note" style="margin:0"><span class="mouse">Point anywhere for a depth. Click to mark a spot.<br>Pinch to zoom. Hold Shift to turn.</span><span class="touch">Tap for a depth. Swipe sideways to turn. Move and zoom with two fingers.</span></p></div></div></div>
+    <div id="spot" class="specimen"><p class="note" style="margin:0"><span class="mouse">Point anywhere for a depth. Click to mark a spot.<br>Pinch to zoom. Hold Shift to turn.</span><span class="touch">Tap for a depth. Drag to move.<br>Two fingers: twist to turn, slide up or down to tilt, pinch to zoom.</span></p></div></div></div>
       <div class="legend" id="legend">
         <span data-view="crab"><i class="sw open"></i>open</span>
         <span data-view="crab"><i class="sw shut"></i>closed</span>
