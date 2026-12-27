@@ -426,7 +426,7 @@
     { id: 'hood-canal', tide: ['9445293', 'Pleasant Harbor', 47.67, -122.91], name: 'Hood Canal', tag: [47.7, -123.2] },
     { id: 'whidbey', tide: ['9444900', 'Port Townsend', 48.11, -122.76, 'Everett and the east side of Whidbey run later.'], name: 'Whidbey & Port Townsend', short: 'Whidbey', tag: [48.17, -122.24] },
     { id: 'san-juans', tide: ['9449880', 'Friday Harbor', 48.55, -123.01, 'Birch Bay and Bellingham can differ.'], name: 'San Juans & North', short: 'San Juans', tag: [48.86, -123.06] },
-    { id: 'strait', tide: ['9444090', 'Port Angeles', 48.12, -123.44, 'Neah Bay runs earlier, Sequim later.'], name: 'Strait of Juan de Fuca', short: 'Strait', tag: [48.17, -123.2], far: true, from: 'north' },
+    { id: 'strait', tide: ['9444090', 'Port Angeles', 48.12, -123.44, 'Neah Bay runs earlier, Sequim later.'], name: 'Strait of Juan de Fuca', short: 'Strait', tag: [48.17, -123.2], far: true, from: 'south' },
     { id: 'coast', tide: ['9440747', 'Nahcotta, in Willapa Bay', 46.5, -124.02, 'Grays Harbor runs at a different time.'], name: 'Willapa Bay & Grays Harbor', short: 'Coast', tag: [46.66, -123.55], far: true }
   ];
   const START = 'vashon', IDLE = { weight: 1.2, opacity: 0.75, fillOpacity: 0 }, CHOSEN = { weight: 2.5, opacity: 1, fillOpacity: 0.3 };
