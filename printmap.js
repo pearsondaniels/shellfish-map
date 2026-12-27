@@ -101,6 +101,16 @@
       return this;
     },
 
+    /** Ink a heavier line around one area's water (its rings), or null for none. Repaints the tiles on show from what they already hold. */
+    choose(rings) {
+      if (rings === this._chosen) return this;
+      const near = (c) => [this._chosen, rings].some((r) => r && touches(r, c.at));
+      const redo = Object.values(this._tiles || {}).map((t) => t.el).filter((c) => c.paint && near(c));
+      this._chosen = rings;
+      redo.forEach((c) => c.paint());
+      return this;
+    },
+
     onAdd(map) {
       this.on('tileunload', (e) => { e.tile.gone = true; });   // don't spend time on a tile that already left
       return L.GridLayer.prototype.onAdd.call(this, map);
@@ -120,7 +130,13 @@
       const live = () => grid(coords).then((v) => (c.gone ? null : turn(() => vectors(blur(blur(v, 1), 1), coords))));
       const ready = isBaked(coords) ? Promise.all([plain ? null : picture('depth', coords), picture('land', coords)]).then(pictures).catch(live) : live();
       ready
-        .then((parts) => { if (c.gone) return; compose(c, parts, coords, dpr, areas, plain); done(null, c); })
+        .then((parts) => {
+          if (c.gone) return;
+          c.at = coords;
+          c.paint = () => { compose(c, parts, coords, dpr, areas, plain); if (areas && this._chosen && touches(this._chosen, coords)) emphasize(c, parts, coords, dpr, this._chosen); };
+          c.paint();
+          done(null, c);
+        })
         .catch((e) => { if (!c.gone) done(e, c); });
       return c;
     }
@@ -198,8 +214,46 @@
     };
   }
 
+  // Longitude and latitude to pixels on one tile
+  function onTile(coords) {
+    const world = SIZE * 2 ** (coords.z - 1);
+    return {
+      X: (lon) => ((lon + 180) / 360) * world - coords.x * SIZE,
+      Y: (lat) => { const s = Math.sin((lat * Math.PI) / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * world - coords.y * SIZE; }
+    };
+  }
+  function touches(rings, coords) {
+    const { X, Y } = onTile(coords);
+    let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+    for (const ring of rings) for (const [lon, lat] of ring) { a = Math.min(a, lon); b = Math.max(b, lon); c = Math.min(c, lat); d = Math.max(d, lat); }
+    return X(b) > -4 && X(a) < SIZE + 4 && Y(c) > -4 && Y(d) < SIZE + 4;
+  }
+
+  // The chosen area: its water (the area less the drawn land), spread a little in every direction in ink, less the water itself.
+  // That leaves a line just outside the drawn shore, so it follows every inlet and island.
+  const sheet = () => document.createElement('canvas');
+  let water, line2;
+  function emphasize(c, parts, coords, dpr, rings) {
+    water = water || sheet(); line2 = line2 || sheet();
+    for (const s of [water, line2]) { s.width = c.width; s.height = c.height; }   // this also clears them
+    const w = water.getContext('2d'), l = line2.getContext('2d'), { X, Y } = onTile(coords), wide = 2.2 * dpr;
+    w.scale(dpr, dpr);
+    w.beginPath();
+    for (const ring of rings) { ring.forEach(([lon, lat], i) => (i ? w.lineTo(X(lon), Y(lat)) : w.moveTo(X(lon), Y(lat)))); w.closePath(); }
+    w.fillStyle = INK; w.fill('evenodd');
+    // Take the land away as one flat picture
+    const land = sheet(), g = land.getContext('2d');
+    land.width = c.width; land.height = c.height; g.scale(dpr, dpr); parts.land(g);
+    w.setTransform(1, 0, 0, 1, 0, 0); w.globalCompositeOperation = 'destination-out'; w.drawImage(land, 0, 0);
+    for (let i = 0; i < 16; i++) l.drawImage(water, Math.cos(i * Math.PI / 8) * wide, Math.sin(i * Math.PI / 8) * wide);
+    l.globalCompositeOperation = 'destination-out'; l.drawImage(water, 0, 0);
+    const out = c.getContext('2d');
+    out.setTransform(1, 0, 0, 1, 0, 0); out.drawImage(line2, 0, 0);
+  }
+
   function compose(c, parts, coords, dpr, areas, plain) {
     const g = c.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
     const clipped = (path, paint) => { g.save(); path(); g.clip('evenodd'); paint(); g.restore(); };
     g.scale(dpr, dpr);
     g.lineJoin = 'round';
@@ -212,9 +266,7 @@
     // 2. On the crab view only open areas are blue. Closed ones are hatched, everything else is left blank.
     if (!areas) water();
     else {
-      const world = SIZE * 2 ** (coords.z - 1);
-      const X = (lon) => ((lon + 180) / 360) * world - coords.x * SIZE;
-      const Y = (lat) => { const s = Math.sin((lat * Math.PI) / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * world - coords.y * SIZE; };
+      const { X, Y } = onTile(coords);
       const outline = (list) => { g.beginPath(); for (const a of list) for (const ring of a.rings) { ring.forEach(([lon, lat], i) => (i ? g.lineTo(X(lon), Y(lat)) : g.moveTo(X(lon), Y(lat)))); g.closePath(); } };
       clipped(() => outline(areas.filter((a) => !a.closed)), water);
       clipped(() => outline(areas.filter((a) => a.closed)), () => {

@@ -138,7 +138,7 @@
       if (a.dataset.tab === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     map.closePopup();
-    $('field').className = 'field ' + name;   // the clam view gives the map less room, so tell it to measure again
+    $('field').className = 'field ' + name + (onFloor() ? ' floor' : '');   // the clam view gives the map less room, so tell it to measure again
     map.invalidateSize({ animate: false });
     if (name === 'clams' && area) { frameArea(true); pickBeach(picked); return; }
     if ((changed || (opts && opts.refit)) && bounds[name]) map.fitBounds(bounds[name], { padding: [12, 12], animate: false });
@@ -146,11 +146,28 @@
 
   function viewFromHash() {
     const h = location.hash.slice(1);
+    if (/^seafloor(\/|$)/.test(h)) return 'crab';
     if (h === 'tides') return 'clams';
     return groups[h] ? h : 'crab';
   }
   window.addEventListener('hashchange', () => {
+    // Switching between the map and the seafloor leaves the map as it was: same place, same zoom, same open label
+    if (view === 'crab' && viewFromHash() === 'crab' && (floor || onFloor())) {
+      const was = floor;
+      if (!was) mapPick = crabPick;
+      $('field').classList.toggle('floor', onFloor());
+      showFloor();
+      if (was && !floor) {
+        const last = $('flip').lastElementChild.href;
+        const box = map.getContainer(), size = map.getSize();
+        if (box.clientWidth !== size.x || box.clientHeight !== size.y) map.invalidateSize({ animate: false });   // the window changed size meanwhile
+        pickCrab(mapPick);
+        if (!mapPick) $('flip').lastElementChild.href = last;   // nothing chosen on the map: go back to the seafloor you left
+      }
+      return;
+    }
     setView(viewFromHash(), { refit: true });
+    showFloor();
     if (location.hash === '#tides') $('tides').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
@@ -182,6 +199,45 @@
   const listing = (names) => (names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
 
   function showMap() { $('map-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+
+  /* ---------- the seafloor: a second view of the crab map, in the same frame ---------- */
+  // #seafloor/<crab area>[/<seafloor>]. The seafloors that cover each crab area, the fullest first; the outer coast has none.
+  const SEAS = { '8-2': ['edmonds-everett', 'skagit'], '9': ['edmonds-everett', 'port-townsend'], '10': ['seattle'], '11': ['tacoma'], '12': ['hood-canal'], '13': ['south-sound'], '8-1': ['skagit'], '7': ['san-juans', 'bellingham'], '6': ['port-angeles', 'port-townsend'] };
+  const SEA_NAMES = { 'edmonds-everett': 'Edmonds to Everett', skagit: 'Skagit', 'port-townsend': 'Port Townsend', 'san-juans': 'San Juans', bellingham: 'Bellingham', 'port-angeles': 'Port Angeles' };
+  const shared = (sea) => Object.values(SEAS).filter((s) => s.includes(sea)).length > 1;
+  const onFloor = () => /^#seafloor(\/|$)/.test(location.hash);
+  let floor = false, crabPick = null, mapPick = null, crabList = null;   // crabPick: the area last chosen on the map, in the list or on the seafloor
+
+  function pickCrab(a) {
+    crabPick = a;
+    for (const tr of document.querySelectorAll('.three tbody tr')) tr.classList.toggle('on', !!a && tr.dataset.key === a.id);
+    for (const b of $('crab-pick').children) b.setAttribute('aria-pressed', !!a && b.dataset.id === a.id);
+    $('flip').lastElementChild.href = '#seafloor' + (a ? '/' + a.id : '');
+    if (crabList) for (const x of crabList.areas) { const t = x._tag && x._tag.getElement(); if (t) t.classList.toggle('on', x === a); }
+    print.choose(a ? a.rings : null);
+  }
+
+  function showFloor() {
+    floor = onFloor();
+    $('stage').hidden = !floor;
+    $('map').inert = floor;
+    $('crab-pick').hidden = !floor;
+    $('flip').children[floor ? 1 : 0].setAttribute('aria-current', 'true'); $('flip').children[floor ? 0 : 1].removeAttribute('aria-current');
+    $('crab-title').textContent = 'Crab Areas'; $('crab-now').hidden = true;
+    if (!floor) { Seafloor.close(); return; }
+    if (!crabList) return;   // called again once the areas are known
+    const [, id, asked] = location.hash.split('/'), a = crabList.areas.find((x) => x.id === id) || crabPick || crabList.areas.find((x) => x.id === '8-2'), seas = SEAS[a.id] || [], st = crabList.statuses.get(a.id);
+    pickCrab(a);
+    const row = $('crab-pick'), chip = row.querySelector('[aria-pressed=true]');
+    if (chip) row.scrollLeft = chip.offsetLeft - row.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2;
+    $('crab-title').textContent = a.short;
+    $('crab-now').hidden = false;
+    $('crab-now').textContent = st.open ? 'Open through ' + st.end.replace(/, \d{4}$/, '') + (st.window.openNorthOf || st.window.openWestOf ? ', ' + st.note[0].toLowerCase() + st.note.slice(1) : '') : st.detail && /^Closed/.test(st.detail) ? st.detail : st.label;
+    const sea = seas.includes(asked) ? asked : seas[0];
+    $('seas').replaceChildren(...(seas.length > 1 ? seas : []).map((s) => { const l = document.createElement('a'); l.href = '#seafloor/' + a.id + '/' + s; l.textContent = SEA_NAMES[s]; if (s === sea) l.setAttribute('aria-current', 'true'); return l; }));
+    if (sea) Seafloor.open(sea, shared(sea) && sea === seas[0] ? a.label : null);
+    else Seafloor.none('There’s no seafloor drawing of ' + a.short + '. They cover Puget Sound, the San Juans and the eastern Strait.');
+  }
 
   /* ---------- crab ---------- */
   // Annual windows ("annual": true, MM-DD) repeat every year; from > to crosses New Year.
@@ -223,7 +279,7 @@
   const plainNote = (n) => n.replace(/^Pots; other gear open year-round$/, 'These dates are for crab pots. Other gear, like ring nets, is open all year.');
   function crabPopup(a, st) {
     const why = st.open ? '' : st.detail, repeats = why.startsWith(st.label);   // "Closed", then "Closed for winter": say it once
-    return specimen('', '', a.id + ' ' + a.short, [repeats ? why : st.label + (st.open ? ' through ' + st.end.replace(/, \d{4}$/, '') : ''), plainNote(st.note) || (repeats ? '' : why)], [link(CRAB_PAGE, 'WDFW crab rules')]);
+    return specimen('', '', a.id + ' ' + a.short, [repeats ? why : st.label + (st.open ? ' through ' + st.end.replace(/, \d{4}$/, '') : ''), plainNote(st.note) || (repeats ? '' : why)], [SEAS[a.id] ? '<a href="#seafloor/' + a.id + '">Seafloor</a>' : '', link(CRAB_PAGE, 'WDFW crab rules')]);
   }
 
   // The part of a ring where keep(point) is true, cut along a line of latitude (axis 1) or longitude (axis 0).
@@ -265,14 +321,16 @@
           const a = byId.get(f.properties.AreaName);
           if (!a) return;
           lyr.bindPopup(() => crabPopup(a, statuses.get(a.id)), POPUP);
+          lyr.on('popupopen', () => pickCrab(a)).on('popupclose', () => { if (!floor && crabPick === a) pickCrab(null); });   // closing the label lets go of the area
           a._layer = lyr;
           const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
-          crabAreas.push(...printAreas(polys.flat(), statuses.get(a.id)));
+          a.rings = polys.flat();
+          crabAreas.push(...printAreas(a.rings, statuses.get(a.id)));
         }
       }).addTo(groups.crab);
       if (view === 'crab') print.setAreas(crabAreas).addTo(map);
       for (const a of cfg.areas) {
-        L.tooltip({ permanent: true, opacity: 1, direction: 'center', className: 'tag' + (statuses.get(a.id).open ? '' : ' shut'), interactive: false })
+        a._tag = L.tooltip({ permanent: true, opacity: 1, direction: 'center', className: 'tag' + (statuses.get(a.id).open ? '' : ' shut'), interactive: false })
           .setLatLng(a.label).setContent('<b>' + esc(a.id) + '</b> ' + esc(a.short)).addTo(groups.crab);
       }
 
@@ -287,13 +345,17 @@
         const shared = notes.find((n) => n && notes.filter((m) => m === n).length > areas.length / 2);
         const part = table(['Area', r.name, 'Open Until'], areas.map((a) => {
           const st = statuses.get(a.id), sub = noteOf(a) === shared ? '' : noteOf(a);
-          return { open: st.open, cells: [a.id, { name: a.short, sub, go: () => { if (a._layer) { showMap(); focusArea(a); } } }, st.open ? st.end.replace(/, \d{4}$/, '') : /^Closed/.test(st.label) ? 'closed' : 'check WDFW'] };
+          return { open: st.open, key: a.id, cells: [a.id, { name: a.short, sub, go: () => { showMap(); if (floor) location.hash = '#seafloor/' + a.id; else if (a._layer) focusArea(a); } }, st.open ? st.end.replace(/, \d{4}$/, '') : /^Closed/.test(st.label) ? 'closed' : 'check WDFW'] };
         }));
         if (shared) part.querySelectorAll('th')[1].insertAdjacentHTML('beforeend', '<small>' + esc(plainNote(shared)) + '</small>');
         part.className = 'three';
         return part;
       });
       ['crab-a', 'crab-b', 'crab-c'].forEach((id, i) => $(id).replaceChildren(parts[i]));
+      $('crab-pick').replaceChildren(...cfg.areas.filter((a) => SEAS[a.id]).map((a) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = a.id; b.textContent = a.short; b.onclick = () => { location.hash = '#seafloor/' + a.id; }; return b; }));
+      crabList = { areas: cfg.areas, statuses };
+      pickCrab(crabPick && byId.get(crabPick.id));
+      if (floor) showFloor();
 
       const open = cfg.areas.filter((a) => statuses.get(a.id).open), shut = cfg.areas.filter((a) => !statuses.get(a.id).open);
       const ends = new Map();
@@ -457,11 +519,11 @@
   }
 
   function beachPopup(b) {
-    const apple = 'https://maps.apple.com/?ll=' + b.lat.toFixed(5) + ',' + b.lon.toFixed(5) + '&q=' + encodeURIComponent(b.name);
+    const route = 'https://www.google.com/maps/dir/?api=1&destination=' + b.lat.toFixed(5) + ',' + b.lon.toFixed(5);
     const going = b.kind === 'open' || b.kind === 'cond';
     return specimen(place(b.lat, b.lon), b.county + ' Co.', b.name, [statusLabel(b), b.species.length ? 'Closed for ' + b.species.join(', ') : '',
       going && b.clam ? (b.clam.what || 'Season') + ': ' + b.clam.rule : '', going && b.oysterRule ? 'Oysters: ' + b.oysterRule : '',
-      b.miles.toFixed(0) + ' mi from Seattle'], [link(apple, 'Directions'), link(DOH_MAP, 'DOH map')], '<i class="pin ' + b.kind + '"></i>');
+      b.miles.toFixed(0) + ' mi from Seattle'], [link(route, 'Directions'), link(DOH_MAP, 'DOH map')], '<i class="pin ' + b.kind + '"></i>');
   }
 
   async function loadBeaches() {
@@ -762,8 +824,13 @@
         bar.parts.forEach((p) => p.addTo(groups.razors));
         bar.hit.options.attribution = 'Beaches: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
         const line = bar.hit.bindPopup(() => razorPopup(b, st, cfg.announced), POPUP).addTo(groups.razors);
-        L.tooltip({ permanent: true, opacity: 1, direction: 'right', offset: [12, 0], className: 'tag' + (st.kind === 'closed' || st.kind === 'none' ? ' shut' : ''), interactive: false })
+        b._tag = L.tooltip({ permanent: true, opacity: 1, direction: 'right', offset: [12, 0], className: 'tag' + (st.kind === 'closed' || st.kind === 'none' ? ' shut' : ''), interactive: false })
           .setLatLng(b.label).setContent(esc(b.name)).addTo(groups.razors);
+        const mark = (on) => {
+          for (const tr of $('razor-table').querySelectorAll('tbody tr')) tr.classList.toggle('on', on && tr.dataset.key === b.id);
+          for (const x of byId.values()) { const t = x._tag && x._tag.getElement(); if (t) t.classList.toggle('on', on && x === b); }
+        };
+        line.on('popupopen', () => mark(true)).on('popupclose', () => mark(false));
         razorLines.set(b.id, line);
         bb.extend(line.getBounds());
       }
@@ -775,7 +842,7 @@
       $('razor-table').replaceChildren(table(['Beach', 'Dig', 'Next'], cfg.beaches.map((b) => {
         const st = statuses.get(b.id), w = word[st.kind];
         return {
-          open: st.kind !== 'closed' && st.kind !== 'none',
+          open: st.kind !== 'closed' && st.kind !== 'none', key: b.id,
           cells: [{
             name: b.name,
             sub: st.dig ? digLabel(st.dig) : st.sub,
@@ -923,7 +990,11 @@
         if (c.mark) { td.className = 'marked'; const m = document.createElement('i'); m.className = 'pin ' + c.mark; td.appendChild(m); }
         const name = document.createElement(c.go ? 'button' : 'span');
         name.textContent = c.name;
-        if (c.go) { name.type = 'button'; name.className = 'go'; name.addEventListener('click', c.go); }
+        if (c.go) {   // the name is the button for keyboards and screen readers, but anywhere on the row works
+          name.type = 'button'; name.className = 'go';
+          tr.classList.add('pick');
+          tr.addEventListener('click', (e) => { if (!e.target.closest('a') && !String(getSelection())) c.go(); });
+        }
         td.appendChild(name);
         if (c.sub) { const s = document.createElement('small'); s.textContent = c.sub; td.appendChild(s); }
       });
@@ -968,6 +1039,7 @@
 
   /* ---------- start ---------- */
   setView(viewFromHash());
+  showFloor();
   if (location.hash === '#tides') setTimeout(() => $('tides').scrollIntoView({ block: 'start' }), 0);
 
   // Re-fetch when the page comes back from the background (widget taps reopen a cached tab).
@@ -989,7 +1061,7 @@
   // Once this view has settled, quietly fetch what the other tabs need, so switching is immediate
   const later = () => setTimeout(() => {
     if (navigator.connection && navigator.connection.saveData) return;
-    for (const page of ['guide.html', 'seafloor.html']) fetch(page).catch(() => {});
+    for (const page of ['guide.html', 'data/seafloors.json']) fetch(page).catch(() => {});
     if (document.fonts) document.fonts.load('italic 1em "Courier Prime"').catch(() => {});
     for (const [name, b] of Object.entries(bounds)) {
       if (name === view || !b) continue;

@@ -8,7 +8,7 @@ Live: https://pearsondaniels.github.io/shellfish-map/ (views: `#crab`, `#clams` 
 - `index.html`, `guide.html`, `specimen.css`, `app.js`: the pages. Leaflet 1.9.4 from cdnjs. Design: specimen-archive, one green ink on cream.
 - `printmap.js`: draws the map from public elevation and depth tiles.
 - `images/scenes/*.webp`, `data/scenes.json`: the area drawings on Clams & Oysters and where their pins go. Add an area in `scripts/engrave.html` and redraw with `scripts/engrave.mjs`.
-- `seafloor.html`, `seafloor.js`, `images/seafloor/*.png`: the turnable seafloor (WebGL 2). Heights come from NOAA NCEI, baked by `node scripts/bake-seafloor.mjs <area>`; areas, tide levels and place names are in `data/seafloors.json`.
+- `seafloor.js`, `images/seafloor/*.png`: the turnable seafloor (WebGL 2), the second view of the crab map (`#seafloor/<crab area>`). `seafloor.html` only forwards old links. Heights come from NOAA NCEI, baked by `node scripts/bake-seafloor.mjs <area>`; areas, tide levels and place names are in `data/seafloors.json`.
 - `tidechart.js`, `digcalendar.js`: the tide chart and the razor dig calendar.
 - `scripts/check_crab.py`: compares WDFW's crab table with the site every day (`.github/workflows/crab-check.yml`) and fails, so GitHub emails, when the dates need a person. After updating the dates run it with `--accept` and push.
 - `data/crab-seasons.json`: **update each June** (and whenever WDFW changes dates). Inclusive dates, Pacific time.

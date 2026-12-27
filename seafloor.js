@@ -2,17 +2,38 @@
    depths worth a crab pot picked out in gold. Turn, zoom and point at it for a depth. WebGL 2, no library. */
 (function () {
   'use strict';
-  fetch('data/seafloors.json').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(start).catch((e) => { const p = document.getElementById('sea-error'); p.hidden = false; p.textContent = 'The seafloor didn’t load (' + e.message + ').'; });
+  const got = {}, json = (u) => got[u] || (got[u] = fetch(u).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).catch((e) => { delete got[u]; throw e; }));
+  const narrow = matchMedia('(max-width: 620px)');   // on a phone the card sits under the drawing
+  const seat = () => { const s = document.getElementById('spot'); if (narrow.matches) document.getElementById('under-sea').prepend(s); else document.getElementById('stage').append(s); };
+  narrow.addEventListener('change', seat); seat();
+  const HINT = document.getElementById('spot').innerHTML;
+  let now = null, turn = 0;   // the seafloor on show, and which request is the latest
 
-  function start(LIST) {
-  const asked = new URLSearchParams(location.search).get('area'), ID = Object.hasOwn(LIST, asked) ? asked : 'edmonds-everett', AREA = LIST[ID], PLACES = AREA.places;
+  // Shows one seafloor in the frame. near: a place to lean toward, for a seafloor that two crab areas share.
+  async function open(id, near) {
+    if (now && now.id === id) { now.look(near); return; }
+    const mine = ++turn;
+    close();
+    const old = document.getElementById('sea'), canvas = old.cloneNode();   // a new canvas each time, so nothing of the last one lingers
+    old.replaceWith(canvas);
+    document.getElementById('sea-wait').hidden = false; document.getElementById('sea-wait').textContent = 'Drawing the seafloor…';
+    document.getElementById('spot').innerHTML = HINT;
+    for (const el of document.querySelectorAll('#over .sign')) el.remove();
+    document.getElementById('pot').hidden = document.getElementById('depth').hidden = true;
+    try {
+      const list = await json('data/seafloors.json');
+      if (mine === turn) await start(id, list[id], canvas, near, () => mine === turn);
+    } catch (e) { if (mine === turn) document.getElementById('sea-wait').textContent = 'The seafloor didn’t load (' + e.message + ').'; }
+  }
+  function close() { if (now) now.end(); now = null; }
+  // Nothing to draw: say so in the frame
+  function none(text) { turn++; close(); const w = document.getElementById('sea-wait'); w.hidden = false; w.textContent = text; }
+
+  async function start(ID, AREA, canvas, near, current) {
+  const PLACES = AREA.places;
   const TALL = 9, FT = 0.3048, $ = (id) => document.getElementById(id), rad = Math.PI / 180;
-  const canvas = $('sea'), gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
-  const fail = (m) => { $('sea-error').hidden = false; $('sea-error').textContent = m; };
-  $('area-name').textContent = 'The Seafloor, ' + AREA.name; document.title = 'Crab Seafloor: ' + AREA.name;
-  $('seas').replaceChildren(...Object.entries(LIST).map(([id, a]) => { const l = document.createElement('a'); l.href = '?area=' + id; l.textContent = a.name; if (id === ID) l.setAttribute('aria-current', 'page'); return l; }));
-  const chosen = $('seas').querySelector('[aria-current]'); $('seas').scrollLeft = chosen.offsetLeft - $('seas').offsetLeft - ($('seas').clientWidth - chosen.offsetWidth) / 2;
-  if (!gl) return fail('This drawing needs WebGL 2, which this browser doesn’t offer.');
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+  if (!gl) { $('sea-wait').textContent = 'This drawing needs WebGL 2, which this browser doesn’t offer.'; return; }
   const mx = (l) => l * rad, my = (l) => Math.log(Math.tan(Math.PI / 4 + l * rad / 2));
   const [W0, S0, E0, N0] = AREA.box, aspect = (my(N0) - my(S0)) / (mx(E0) - mx(W0));   // ground: x 0..1 east, y 0..aspect north
   const metres = (E0 - W0) * 111320 * Math.cos((N0 + S0) / 2 * rad), rise = (ft) => (ft > 0 ? Math.min(ft, 300) * 0.35 : ft) * FT / metres * TALL;   // land is kept low so it hides less
@@ -163,6 +184,7 @@
 
   function draw() {
     dirty = false;
+    if (!canvas.isConnected || !canvas.clientWidth || (now && now.over)) return;   // put away while a frame was pending
     camera();
     const dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(W * dpr), h = Math.round(Ht * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -181,7 +203,7 @@
   }
   const ask = () => { if (!dirty) { dirty = true; requestAnimationFrame(draw); } };
   const put = (el, [x, y]) => { const [px, py] = project([x, y, rise(height(x, y))]); el.style.transform = 'translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px)'; el.hidden = px < 0 || py < 0 || px > W || py > Ht; };
-  const signs = PLACES.map(([name, lat, lon]) => { const el = document.createElement('div'); el.className = 'sign'; el.innerHTML = '<span></span>'; el.firstChild.textContent = name; $('over').append(el); return { el, at: ground(lat, lon) }; });
+  const signs = PLACES.map(([name, lat, lon]) => { const el = document.createElement('div'); el.className = 'sign'; el.innerHTML = '<span></span>'; el.firstChild.textContent = name; el.hidden = true; $('over').append(el); return { el, at: ground(lat, lon) }; });
 
   /* ---------- reading depths ---------- */
   let pot = null;
@@ -215,20 +237,23 @@
     if (pts.size === 1) {
       moved += Math.hypot(p[0] - was[0], p[1] - was[1]);
       if (moved < 4) return;
-      if (!(e.shiftKey || e.buttons === 2)) slide(...was, ...p); else spin(p[0] - was[0], p[1] - was[1]);
+      if (e.pointerType === 'touch') spin(p[0] - was[0], 0);
+      else if (!(e.shiftKey || e.buttons === 2)) slide(...was, ...p); else spin(p[0] - was[0], p[1] - was[1]);
       settle();
     } else if (pts.size === 2) {
       moved = 99;
-      const [a, b] = [...pts.values()], now = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], a: Math.atan2(b[1] - a[1], b[0] - a[0]) };
-      if (pinch) { spin(now.c[0] - pinch.c[0], now.c[1] - pinch.c[1]); let t = now.a - pinch.a; if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; view.turn += t / rad; zoomAt(now.d / pinch.d, ...now.c); }
-      pinch = now;
+      const [a, b] = [...pts.values()], grip = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], a: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+      if (pinch) { camera(); slide(...pinch.c, ...grip.c); let t = grip.a - pinch.a; if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; view.turn += t / rad; zoomAt(grip.d / pinch.d, ...grip.c); }
+      pinch = grip;
     }
   });
   const lift = (e) => { if (pts.size === 1 && moved < 4 && e.type === 'pointerup') read(...here(e), true); pts.delete(e.pointerId); pinch = null; };
   canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
   canvas.addEventListener('pointerleave', () => { $('depth').hidden = true; });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  // On a touch screen one finger moves, two turn, tilt and pinch. With a trackpad:
+  // On a touch screen one finger sideways turns the block and up or down scrolls the page, as on the flat maps; two fingers move, pinch and twist.
+  for (const n of ['touchstart', 'touchmove']) canvas.addEventListener(n, (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+  // With a trackpad:
   // drag moves; two fingers up or down, or a pinch, zooms; Shift turns. Browsers report a pinch as a wheel with Ctrl held; Safari has its own gesture events.
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault(); gliding++; $('depth').hidden = true; camera();
@@ -255,8 +280,8 @@
     (function step(t) { if (id !== gliding) return; const k = clamp((t - t0) / ms, 0, 1), s = k * k * (3 - 2 * k); for (const n in to) view[n] = from[n] + (to[n] - from[n]) * s; ask(); if (k < 1) requestAnimationFrame(step); })(t0);
   }
   canvas.addEventListener('pointerdown', () => gliding++);
-  const narrow = matchMedia('(max-width: 620px)'), seat = () => (narrow.matches ? canvas.parentNode.after($('spot')) : canvas.parentNode.append($('spot')));   // on a phone the card sits under the drawing
-  narrow.addEventListener('change', seat); seat();
+  // Lean toward one crab area's part of the block, or show it all
+  const look = (at) => glide(at ? (([x, y]) => Object.assign({}, HOME, { x: (x + 0.5) / 2, y: (y + aspect / 2) / 2, zoom: 1.5 }))(ground(...at)) : HOME);
   $('z-in').onclick = () => glide(Object.assign({}, view, { zoom: clamp(view.zoom * 1.6, 0.6, 16) }));
   $('z-out').onclick = () => glide(Object.assign({}, view, { zoom: clamp(view.zoom / 1.6, 0.6, 16) }));
   $('home').onclick = () => glide(HOME);
@@ -272,19 +297,24 @@
   lo.oninput = hi.oninput = slideBand; slideBand();
 
   /* ---------- start ---------- */
-  const json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
   const image = new Image();
   image.src = 'images/seafloor/' + ID + '.png';
-  Promise.all([image.decode(), json('data/crab-areas.geojson'), json('data/crab-seasons.json')]).then(([, geo, cfg]) => {
-    GW = image.naturalWidth; GH = image.naturalHeight; H = new Float32Array(GW * GH);
-    const c = document.createElement('canvas'); c.width = GW; c.height = GH;
-    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0);
-    const d = g.getImageData(0, 0, GW, GH).data;
-    for (let i = 0; i < H.length; i++) H[i] = (d[i * 4] * 256 + d[i * 4 + 1]) / 5 + (AREA.zero || -1000);
-    BASE = rise(H.reduce((a, b) => Math.min(a, b)) - 90);
-    drawZones(geo, cfg); build(); $('sea-wait').remove(); draw();
-    new ResizeObserver(ask).observe(canvas);
-    window.seafloor = { view, ask, pick, height, latlon, ground, project };
-  }).catch((e) => fail('The seafloor didn’t load (' + e.message + ').'));
+  const [, geo, cfg] = await Promise.all([image.decode(), json('data/crab-areas.geojson'), json('data/crab-seasons.json')]);
+  if (!current()) return;
+  GW = image.naturalWidth; GH = image.naturalHeight; H = new Float32Array(GW * GH);
+  const c = document.createElement('canvas'); c.width = GW; c.height = GH;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0);
+  const d = g.getImageData(0, 0, GW, GH).data;
+  for (let i = 0; i < H.length; i++) H[i] = (d[i * 4] * 256 + d[i * 4 + 1]) / 5 + (AREA.zero || -1000);
+  BASE = rise(H.reduce((a, b) => Math.min(a, b)) - 90);
+  drawZones(geo, cfg); build();
+  const watch = new ResizeObserver(ask);
+  let over = false;
+  now = { id: ID, look, view, pick, height, latlon, project, end() { over = true; gliding++; watch.disconnect(); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }, get over() { return over; } };
+  if (near) Object.assign(view, (([x, y]) => ({ x: (x + 0.5) / 2, y: (y + aspect / 2) / 2, zoom: 1.5 }))(ground(...near)));
+  draw();
+  $('sea-wait').hidden = true;
+  watch.observe(canvas);
   }
+  window.Seafloor = { open, close, none, get now() { return now; } };
 })();
