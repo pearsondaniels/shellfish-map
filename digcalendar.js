@@ -21,20 +21,21 @@ window.DigCalendar = (function () {
   // Every beach keeps its own spot in every day, so a beach can be followed down the month.
   const letters = (beaches, on) => { const b = el('span', 'letters'); for (const x of beaches) b.append(el('i', on.includes(x.id) ? 'on' : x.closed ? 'shut' : '', x.name[0])); return b; };
 
-  // o: { digs (today on), beaches (north to south), today, skip: digs already shown above, describe(dig), why(dig): HTML, clock(dig) }
+  // o: { digs (today on), beaches (north to south), today, skip: digs already shown above, describe(dig): for screen readers, detail(dig) and why(dig): HTML, clock(dig) }
   function draw(box, o) {
     const months = [...new Set(o.digs.slice(o.skip).map((d) => d.date.slice(0, 7)))];
     box.hidden = !months.length;
     if (!months.length) return;
     const byDate = new Map(o.digs.map((d) => [d.date, d])), moon = moons(months[0] + '-01', months[months.length - 1] + '-28');
-    const says = el('div', 'says'), line = el('p', 'line'), why = el('p', 'why'), grid = el('div', 'months');
+    const says = el('div', 'says'), line = el('div', 'line'), why = el('p', 'why'), grid = el('div', 'months');
     says.append(line, why);
     line.setAttribute('aria-live', 'polite');
     // A click keeps a day; hovering only previews one, so the links stay reachable without losing the day you chose.
     let kept = null, keptDig = null;
-    const show = (d) => { line.textContent = o.describe(d); why.innerHTML = o.why(d); };
+    let shown = null;
+    const show = (d) => { if (d === shown) return; shown = d; line.innerHTML = o.detail(d); why.innerHTML = o.why(d); };
     const keep = (btn, d) => { if (kept) kept.setAttribute('aria-pressed', 'false'); kept = btn; keptDig = d; btn.setAttribute('aria-pressed', 'true'); show(d); };
-    grid.addEventListener('pointerleave', () => { if (keptDig) show(keptDig); });
+    grid.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && keptDig) show(keptDig); });
     for (const ym of months) {
       const [y, m] = [+ym.slice(0, 4), +ym.slice(5) - 1], month = el('div', 'month'), days = el('div', 'days');
       month.append(el('h3', '', new Date(Date.UTC(y, m, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long' })), days);
@@ -50,9 +51,11 @@ window.DigCalendar = (function () {
           cell.setAttribute('aria-pressed', 'false');
           cell.setAttribute('aria-label', o.describe(dig));
           const [hour, half] = o.clock(dig).split(' '), at = el('span', 'at', hour);
-          at.append(el('span', 'half', ' ' + half));   // dropped where cells are narrow; the line above always says it
+          at.append(el('span', 'half', half));
           cell.append(at, letters(o.beaches, dig.beaches));
           cell.addEventListener('click', () => keep(cell, dig));
+          // iPhones drop the click when the page changes during a tap, so take the finger lifting too (a scroll cancels it instead)
+          cell.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') keep(cell, dig); });
           cell.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') show(dig); });
           if (dig === o.digs[o.skip]) keep(cell, dig);
         }

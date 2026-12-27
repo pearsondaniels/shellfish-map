@@ -11,6 +11,7 @@
   const fail = (m) => { $('sea-error').hidden = false; $('sea-error').textContent = m; };
   $('area-name').textContent = 'The Seafloor, ' + AREA.name; document.title = 'Crab Seafloor: ' + AREA.name;
   $('seas').replaceChildren(...Object.entries(LIST).map(([id, a]) => { const l = document.createElement('a'); l.href = '?area=' + id; l.textContent = a.name; if (id === ID) l.setAttribute('aria-current', 'page'); return l; }));
+  const chosen = $('seas').querySelector('[aria-current]'); $('seas').scrollLeft = chosen.offsetLeft - $('seas').offsetLeft - ($('seas').clientWidth - chosen.offsetWidth) / 2;
   if (!gl) return fail('This drawing needs WebGL 2, which this browser doesn’t offer.');
   const mx = (l) => l * rad, my = (l) => Math.log(Math.tan(Math.PI / 4 + l * rad / 2));
   const [W0, S0, E0, N0] = AREA.box, aspect = (my(N0) - my(S0)) / (mx(E0) - mx(W0));   // ground: x 0..1 east, y 0..aspect north
@@ -28,7 +29,7 @@
   /* ---------- camera ---------- */
   const TALLER = canvas.clientWidth < canvas.clientHeight;   // phones see the block end-on, so it fills the frame
   // Ground shown top to bottom, so the whole block fits at a given turn and tilt
-  const spanAt = (turn, tilt) => { const a = turn * rad, t = tilt * rad, w = Math.abs(Math.cos(a)) + aspect * Math.abs(Math.sin(a)), h = (Math.abs(Math.sin(a)) + aspect * Math.abs(Math.cos(a))) * Math.sin(t); return Math.max(w * 1.14 / (canvas.clientWidth / canvas.clientHeight), h * 1.24); };
+  const spanAt = (turn, tilt) => { const a = turn * rad, t = tilt * rad, w = Math.abs(Math.cos(a)) + aspect * Math.abs(Math.sin(a)), h = (Math.abs(Math.sin(a)) + aspect * Math.abs(Math.cos(a))) * Math.sin(t); return Math.max(w * (TALLER ? 1.1 : 1.14) / (canvas.clientWidth / canvas.clientHeight), h * 1.24); };
   // Lay the long side of the block along the long side of the screen
   const HOME = Object.assign(TALLER === aspect > 1 ? { turn: TALLER ? 14 : -20, tilt: TALLER ? 56 : 48 } : { turn: 62, tilt: TALLER ? 56 : 46 }, { zoom: 1, x: 0.5, y: aspect * 0.5 }), view = Object.assign({}, HOME);
   const span = () => spanAt(HOME.turn, HOME.tilt);
@@ -214,12 +215,12 @@
     if (pts.size === 1) {
       moved += Math.hypot(p[0] - was[0], p[1] - was[1]);
       if (moved < 4) return;
-      if (e.pointerType === 'touch' ? mode === 'move' : !(e.shiftKey || e.buttons === 2)) slide(...was, ...p); else spin(p[0] - was[0], p[1] - was[1]);
+      if (!(e.shiftKey || e.buttons === 2)) slide(...was, ...p); else spin(p[0] - was[0], p[1] - was[1]);
       settle();
     } else if (pts.size === 2) {
       moved = 99;
       const [a, b] = [...pts.values()], now = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], a: Math.atan2(b[1] - a[1], b[0] - a[0]) };
-      if (pinch) { slide(...pinch.c, ...now.c); camera(); let t = now.a - pinch.a; if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; view.turn += t / rad; zoomAt(now.d / pinch.d, ...now.c); }
+      if (pinch) { spin(now.c[0] - pinch.c[0], now.c[1] - pinch.c[1]); let t = now.a - pinch.a; if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; view.turn += t / rad; zoomAt(now.d / pinch.d, ...now.c); }
       pinch = now;
     }
   });
@@ -227,6 +228,7 @@
   canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
   canvas.addEventListener('pointerleave', () => { $('depth').hidden = true; });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  // On a touch screen one finger moves, two turn, tilt and pinch. With a trackpad:
   // drag moves; two fingers up or down, or a pinch, zooms; Shift turns. Browsers report a pinch as a wheel with Ctrl held; Safari has its own gesture events.
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault(); gliding++; $('depth').hidden = true; camera();
@@ -246,7 +248,7 @@
     if (k) { camera(); if (e.shiftKey) spin(k[0] * -17, k[1] * 17); else slide(W / 2, Ht / 2, W / 2 + k[0] * 60, Ht / 2 + k[1] * 60); } else if (e.key === '+' || e.key === '=') view.zoom *= 1.3; else if (e.key === '-') view.zoom /= 1.3; else return;
     e.preventDefault(); settle();
   });
-  let mode = 'turn', gliding = 0;
+  let gliding = 0;
   function glide(to) {
     const from = Object.assign({}, view), t0 = performance.now(), id = ++gliding, ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 700;
     from.turn = ((from.turn - to.turn + 540) % 360 + 360) % 360 - 180 + to.turn;
@@ -259,7 +261,6 @@
   $('z-out').onclick = () => glide(Object.assign({}, view, { zoom: clamp(view.zoom / 1.6, 0.6, 16) }));
   $('home').onclick = () => glide(HOME);
   $('above').onclick = () => glide(view.zoom < 1.3 ? { tilt: 89, turn: 0, x: 0.5, y: aspect / 2, zoom: span() * 1.12 / spanAt(0, 89) } : Object.assign({}, view, { tilt: 89, turn: 0 }));
-  for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => { mode = b.dataset.mode; for (const o of document.querySelectorAll('[data-mode]')) o.setAttribute('aria-pressed', o === b); };
   const lo = $('lo'), hi = $('hi');
   function slideBand(e) {
     let a = +lo.value, b = +hi.value;

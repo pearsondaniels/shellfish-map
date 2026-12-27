@@ -56,7 +56,7 @@
         <span data-view="razors" hidden><i class="bar maybe"></i>tentative</span>
         <span data-view="razors" hidden><i class="bar tox"></i>toxin closure</span>
         <span data-view="razors" hidden><i class="bar none"></i>closed</span>
-        <span class="deep" data-view="crab razors">shallow<i class="depth"></i>300 ft+</span>
+        <span class="deep" data-view="crab">shallow<i class="depth"></i>300 ft+</span>
       </div>
     </div>
     <div class="list" data-view="crab"><p id="crab-error" class="error" hidden></p><div id="crab-a"></div><div id="crab-b"></div><div id="crab-c"></div></div>
@@ -78,7 +78,7 @@
   </section>
 
   <section id="tides" data-view="clams" aria-label="Tides" hidden>
-    <div class="sect"><h2 id="tide-title">Tides</h2><span class="pager"><button type="button" id="tide-back" disabled>← Earlier</button><button type="button" id="tide-on">Later →</button></span></div>
+    <div class="sect"><div><h2>Tides</h2><p class="sub" id="tide-where"></p></div><span class="pager"><button type="button" id="tide-back" disabled>← Earlier</button><button type="button" id="tide-on">Later →</button></span></div>
     <p id="tides-error" class="error" hidden></p>
     <div class="tide" id="tide-chart"></div>
     <div class="legend"><span><i class="sw open"></i>water</span><span><i class="sw bare"></i>below 0 ft, best digging</span><span><i class="sw night"></i>dark out</span></div>
@@ -86,7 +86,7 @@
     <p class="note" id="tide-note"></p>
   </section>
   <section data-view="razors" aria-label="Razor clam dig days" hidden>
-    <div class="sect"><h2>Next Digs</h2></div>
+    <div class="sect"><h2>Next Digs</h2><span class="sub">times are low tide</span></div>
     <div id="razor-cal"></div>
     <div id="razor-months" class="digcal" hidden></div>
     <p id="razor-note" class="note"></p>

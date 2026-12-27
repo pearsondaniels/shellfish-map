@@ -19,7 +19,6 @@
 #depth { pointer-events: none; }
 .tools { position: absolute; right: 14px; top: 14px; display: grid; gap: 7px; justify-items: end; }
 .tools button { min-width: 34px; height: 34px; padding: 0 10px; text-align: center; font-size: 13.5px; background: var(--cream); border: var(--outline); border-radius: 10px; }
-.tools button[aria-pressed=true] { background: var(--sea-3); }
 .tools .pair { display: flex; gap: 6px; }
 #north { display: block; width: 14px; height: 22px; margin: 4px 10px; }
 #spot { position: absolute; left: 14px; bottom: 14px; width: 232px; } #spot .status:empty, #spot .st:empty { display: none; }
@@ -34,14 +33,14 @@
 .slot input::-moz-range-thumb { width: 16px; height: 16px; border: var(--outline); border-radius: 50%; background: var(--cream); pointer-events: auto; }
 .steps { display: inline-block; width: 96px; height: 11px; border: var(--outline); background: linear-gradient(90deg, #DFECE4 16.6%, #C6E0DF 16.6% 33.3%, #B2D5D8 33.3% 50%, #9CC8CD 50% 66.6%, #8BBBC2 66.6% 83.3%, #7BADB7 83.3%); }
 @media (hover: hover) and (pointer: fine) { .touch { display: none !important; } }
-@media not all and (hover: hover) and (pointer: fine) { .keys { display: none; } }
-@media (max-width: 620px) { .stage { height: 68vh; } #spot { position: static; width: auto; margin-top: 12px; } #spot .specimen, #spot .sp { font-size: 12px; } .sign span { font-size: 11px; } }
+@media not all and (hover: hover) and (pointer: fine) { .mouse { display: none !important; } }
+@media (max-width: 620px) { .stage { height: 54vh; } .range { width: 100%; } #spot { position: static; width: auto; margin-top: 12px; } #spot .specimen, #spot .sp { font-size: 12px; } .sign span { font-size: 11px; } }
 </style>
 </head>
 <body>
 <header class="nav">
   <h1><a href="./">Puget Sound Shellfish</a></h1>
-  <nav aria-label="Sections"><a href="./#crab">Crab</a><a href="./#clams">Clams &amp; Oysters</a><a href="./#razors">Razor Clams</a><a href="guide.html">Guide</a></nav>
+  <nav aria-label="Sections"><a href="./#crab" aria-current="true">Crab</a><a href="./#clams">Clams &amp; Oysters</a><a href="./#razors">Razor Clams</a><a href="guide.html">Guide</a></nav>
 </header>
 <main>
   <div class="sect"><h2 id="area-name">The Seafloor</h2></div>
@@ -51,12 +50,11 @@
     <p id="sea-wait">Drawing the seafloor…</p>
     <div id="over"><div id="pot" hidden></div><div id="depth" class="tip" hidden></div></div>
     <div class="tools">
-      <div class="pair"><button type="button" id="z-out" aria-label="Zoom out">−</button><button type="button" id="z-in" aria-label="Zoom in">+</button></div>
-      <div class="pair touch"><button type="button" data-mode="turn" aria-pressed="true">Turn</button><button type="button" data-mode="move" aria-pressed="false">Move</button></div>
-      <button type="button" id="above">From above</button><button type="button" id="home">Reset</button>
+      <div class="pair mouse"><button type="button" id="z-out" aria-label="Zoom out">−</button><button type="button" id="z-in" aria-label="Zoom in">+</button></div>
+      <button type="button" id="above" class="mouse">From above</button><button type="button" id="home">Reset</button>
       <svg id="north" viewBox="0 0 14 22" role="img" aria-label="North"><path d="M7 1 L12 11 L7 8.5 L2 11 Z" fill="#2E4A2E"/><text x="7" y="21" text-anchor="middle" font-size="10" fill="#2E4A2E" font-family="Hanken Grotesk">N</text></svg>
     </div>
-    <div id="spot" class="specimen"><p class="note" style="margin:0">Point anywhere for a depth. Click to mark a spot.<span class="keys"><br>Pinch to zoom. Hold Shift to turn.</span></p></div>
+    <div id="spot" class="specimen"><p class="note" style="margin:0"><span class="mouse">Point anywhere for a depth. Click to mark a spot.<br>Pinch to zoom. Hold Shift to turn.</span><span class="touch">Tap for a depth. Turn and zoom with two fingers.</span></p></div>
   </div>
   <p id="sea-error" class="error" hidden></p>
   <div class="under-sea">
