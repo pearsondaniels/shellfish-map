@@ -586,17 +586,17 @@
     $('area-name').textContent = a.name;
     $('area-count').textContent = open.length + ' open' + (tox ? ', ' + tox + ' closed for health' : '');
     drawScene(a);
-    if (open.length) {
-      $('beach-table').replaceChildren(table(['Beach', 'Miles'], open.map((b) => ({
-        open: true, key: b.key,
-        cells: [{
-          name: b.name,
-          sub: [b.kind === 'cond' ? 'Conditionally open' : '', b.species.length ? 'No ' + b.species.join(', ').toLowerCase() : '',
-            b.oysterRule ? 'Oysters ' + shortRule(b.oysterRule).toLowerCase() : ''].filter(Boolean).join('. '),
-          go: () => pickBeach(b)
-        }, b.miles.toFixed(0)]
-      })), { num: [1] }));
-    } else $('beach-table').innerHTML = '<p>Nothing is open to dig here right now.' + (tox ? ' ' + tox + ' beaches are closed by the Department of Health.' : '') + '</p>';
+    // Every beach here: open first, then conditional, health closures and the rest, nearest first in each
+    const order = ['open', 'cond', 'tox', 'season'], all = a.beaches.slice().sort((x, y) => order.indexOf(x.kind) - order.indexOf(y.kind) || x.miles - y.miles);
+    const cap = Math.max(10, open.length + 5), list = table(['Beach', 'Status', 'Miles'], all.map((b) => ({
+      open: goes(b), key: b.key,
+      cells: [{
+        name: b.name, mark: b.kind, go: () => pickBeach(b),
+        sub: goes(b) ? [b.species.length ? 'No ' + b.species.join(', ').toLowerCase() : '', b.oysterRule ? 'Oysters ' + shortRule(b.oysterRule).toLowerCase() : ''].filter(Boolean).join('. ') : ''
+      }, b.kind === 'open' ? 'open' : b.kind === 'cond' ? 'conditional' : b.kind === 'tox' ? 'health closure' : /unclassified/i.test(b.status) ? 'not monitored' : 'closed', b.miles.toFixed(0)]
+    })), { num: [2], cap: all.length - cap < 4 ? all.length : cap });
+    $('beach-table').replaceChildren(list);
+    if (!open.length) list.insertAdjacentHTML('afterbegin', '<p class="none-open">Nothing is open to dig here right now.</p>');
     loadTides();
     if (view === 'clams') frameArea(first);
     const front = a.spots.filter((s) => goes(s.b) && !s.hidden).sort((p, q) => q.y - p.y)[0];   // start with the open beach nearest the viewer
@@ -634,17 +634,28 @@
     $('art-key').hidden = !p;
     if (!p) return;
     $('compass').innerHTML = compass(p);
-    const img = $('art-img');
-    img.width = p.width; img.height = p.height;
-    img.src = 'images/scenes/' + a.id + '.webp?v=' + p.v;   // so a phone never keeps an old drawing
-    img.alt = 'Drawing of ' + a.name + ' seen from the ' + (a.from || 'southeast');
+    const src = 'images/scenes/' + a.id + '.webp?v=' + p.v, old = $('art-img');   // ?v= so a phone never keeps an old drawing
     const world = 256 * 2 ** p.zoom, N = Math.sqrt(p.seen.length);
+    const inBox = (lat, lon) => { const s = Math.sin(lat * Math.PI / 180); return [(lon + 180) / 360 * world - p.x0, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * world - p.y0]; };
+    const onArt = (gx, gy) => [0, 1].map((i) => p.origin[i] + gx * p.perX[i] + gy * p.perY[i]);
+    if (old.getAttribute('src') !== src) {
+      // A new picture each time, never the old one stretched to fit. Until it is ready, the area's own outline shimmers in its place.
+      const img = new Image(), art = $('art');
+      img.id = 'art-img'; img.width = p.width; img.height = p.height;
+      img.alt = 'Drawing of ' + a.name + ' seen from the ' + (a.from || 'southeast');
+      $('art-wait').style.clipPath = 'polygon(' + a.ring.map(([lon, lat]) => onArt(...inBox(lat, lon)).map((v) => (v * 100).toFixed(2) + '%').join(' ')).join(',') + ')';
+      art.classList.add('waiting');
+      img.src = src;
+      old.replaceWith(img);
+      const show = () => { if ($('art-img') === img) art.classList.remove('waiting'); };
+      img.decode().then(show, show);
+    }
     for (const b of a.beaches) {
       if (b.kind === 'season') continue;
-      const s = Math.sin(b.lat * Math.PI / 180), gx = (b.lon + 180) / 360 * world - p.x0, gy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * world - p.y0;
+      const [gx, gy] = inBox(b.lat, b.lon);
       const seen = gx < 0 || gy < 0 || gx >= p.boxW || gy >= p.boxH ? '2' : p.seen[Math.floor(gy / p.boxH * N) * N + Math.floor(gx / p.boxW * N)];
       if (seen === '2') continue;   // just outside the drawing: still in the list and on the map
-      const [x, y] = [0, 1].map((i) => p.origin[i] + gx * p.perX[i] + gy * p.perY[i]), btn = document.createElement('button');
+      const [x, y] = onArt(gx, gy), btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'spot ' + b.kind + (seen === '0' ? ' behind' : ''); btn.title = b.name + (seen === '0' ? ' (behind the hill)' : '');
       btn.setAttribute('aria-label', b.name + ', ' + statusLabel(b).toLowerCase());
       btn.style.left = x * 100 + '%'; btn.style.top = y * 100 + '%';
@@ -909,6 +920,7 @@
         const td = tr.insertCell();
         if (num.includes(j)) td.className = 'n';
         if (typeof c !== 'object') { td.textContent = c; return; }
+        if (c.mark) { td.className = 'marked'; const m = document.createElement('i'); m.className = 'pin ' + c.mark; td.appendChild(m); }
         const name = document.createElement(c.go ? 'button' : 'span');
         name.textContent = c.name;
         if (c.go) { name.type = 'button'; name.className = 'go'; name.addEventListener('click', c.go); }

@@ -43,6 +43,13 @@ h1 a { text-decoration: none; }
 
 .art { position: relative; }
 .art img { display: block; width: 100%; height: auto; mix-blend-mode: multiply; }
+/* While a drawing loads: its outline shimmers, then the picture, dots and compass fade in together */
+.art img, #pins, #compass { transition: opacity .25s; }
+.art.waiting img, .art.waiting #pins, .art.waiting #compass { opacity: 0; transition: none; pointer-events: none; }
+#art-wait { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; pointer-events: none; background: linear-gradient(100deg, var(--sea-2) 35%, var(--sea-1) 50%, var(--sea-2) 65%) 0 0 / 250% 100%; }
+.art.waiting #art-wait { opacity: 1; transition: none; animation: shimmer 1.3s linear infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -67% 0; } }
+@media (prefers-reduced-motion: reduce) { .art.waiting #art-wait { animation: none; } }
 .spot { position: absolute; width: 32px; height: 32px; margin: -16px; display: grid; place-items: center; }
 .spot::before { content: ""; width: 13px; height: 13px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px var(--cream); }
 .spot[aria-pressed=true]::before { background: radial-gradient(circle, var(--ink) 0 3.5px, var(--gold) 4px); width: 17px; height: 17px; }
@@ -200,6 +207,11 @@ small { display: block; font-size: 12.5px; line-height: 1.35; }
 .under { display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 26px; align-items: start; }
 .scene > .under { margin-top: 18px; }
 .under > #beach-card[hidden] + div { grid-column: 1 / -1; }
+td.marked { position: relative; padding-left: 21px; }
+td.marked .pin { position: absolute; left: 7px; top: calc(5px + .7em); width: 12px; height: 12px; border-width: 1.5px; transform: translate(-50%, -50%); }
+td.marked .pin.tox { background: var(--coral); }   /* plain, as on the drawing */
+td.marked .pin.season { width: 8px; height: 8px; }
+.none-open { margin-bottom: 14px; }
 tr.on td { background: var(--sea-1); }
 tr.on .go { text-decoration-thickness: 2px; }
 .legend .spot { position: static; width: 18px; height: 18px; margin: 0; }
@@ -294,7 +306,7 @@ footer p { margin-top: 14px; max-width: 72ch; }
   .sect { margin-top: 26px; }
   .field { margin-top: 14px; gap: 22px; }
   .legend .deep { margin-left: 0; }
-  td { padding-top: 7px; padding-bottom: 6px; }
+  td { padding-top: 7px; padding-bottom: 6px; } td.marked .pin { top: calc(7px + .7em); }
   .under { grid-template-columns: minmax(0, 1fr); }
   .scene-head { flex-wrap: wrap; gap: 0 16px; }
   .areas { gap: 7px; } .areas button { padding: 7px 11px 8px; font-size: 13.5px; }
