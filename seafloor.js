@@ -201,14 +201,24 @@
     if (pot) buoy();
     $('north').style.transform = 'rotate(' + view.turn + 'deg)';
   }
-  // The marked spot: a disc lying flat on the water, and a clear column from it down to the exact place on the seafloor.
-  // Real circles in the scene, so they tilt and turn with it; always the same size on screen.
+  // The marked spot: a red and white crab pot buoy floating upright, and a clear column from it down to the exact place on the seafloor.
+  // Built from real circles in the scene, so it tilts with the view; always the same size on screen.
+  function hull(pts) {
+    const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const half = (list) => { const h = []; for (const q of list) { while (h.length > 1 && turn(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop(); h.push(q); } return h.slice(0, -1); };
+    return half(p).concat(half(p.reverse()));
+  }
   function buoy() {
     const [x, y] = pot, low = rise(height(x, y)), top = Math.max(0, low), px = span() / view.zoom / Ht;
     const ring = (z, r) => Array.from({ length: 48 }, (_, i) => project([x + Math.cos(i * Math.PI / 24) * r * px, y + Math.sin(i * Math.PI / 24) * r * px, z]));
     const path = (pts) => 'M' + pts.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
-    const part = (id, d) => $(id).setAttribute('d', d), deck = ring(top, 7), foot = ring(low, 4.8), under = ring(top, 4.8);
-    part('pot-halo', path(ring(top, 9)) + 'Z'); part('pot-disc', path(deck) + 'Z'); part('pot-dot', path(ring(top, 2.3)) + 'Z');
+    const part = (id, d) => $(id).setAttribute('d', d), foot = ring(low, 4.4), under = ring(top, 4.4);
+    // The float: rings from the waterline up, widest at the middle, rounded over at the top. Its outline is the hull of what they cover.
+    const TALL_PX = 19, wide = (t) => 6.6 * (t < 0.5 ? 0.78 + 0.22 * Math.sin(t * Math.PI) : Math.sqrt(Math.max(0, 1 - ((t - 0.5) / 0.5) ** 2.6)));
+    const rings = (a, b) => Array.from({ length: 9 }, (_, i) => a + (b - a) * i / 8).flatMap((t) => ring(top + t * TALL_PX * px, wide(t)));
+    const tip = project([x, y, top + TALL_PX * px]), stick = project([x, y, top + (TALL_PX + 6) * px]);
+    part('pot-ripple', path(ring(top, 11)) + 'Z'); part('pot-white', path(hull(rings(0, 0.68))) + 'Z'); part('pot-red', path(hull(rings(0.64, 1))) + 'Z'); part('pot-body', path(hull(rings(0, 1))) + 'Z');
+    part('pot-stick', path([tip, stick]));
     const wet = low < 0;
     part('pot-foot', wet ? path(foot) + 'Z' : '');
     // The column's outline: down one side, round the near half of the foot, and up the other

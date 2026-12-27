@@ -358,7 +358,8 @@ footer p { margin-top: 14px; max-width: 72ch; }
 .sign { position: absolute; left: 0; top: 0; }
 .sign span { position: absolute; transform: translate(-50%, -50%); padding: 0 5px 1px; white-space: nowrap; font: 500 12px/1.35 var(--font); background: rgba(245,240,230,.86); border-radius: 5px; }
 #pot { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; } #pot[hidden] { display: none; }
-#pot-halo { fill: var(--cream); opacity: .9; } #pot-disc { fill: #fff; stroke: var(--ink); stroke-width: 1.5; } #pot-dot { fill: var(--ink); }
+#pot-ripple { fill: var(--cream); fill-opacity: .35; stroke: var(--cream); stroke-width: 1.4; } #pot-stick { stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; }
+#pot-white { fill: #fff; } #pot-red { fill: #CB4A35; stroke: var(--ink); stroke-width: .8; } #pot-body { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; }
 #pot-foot { fill: var(--coral); fill-opacity: .35; stroke: var(--ink); stroke-width: 1.1; }
 #depth { pointer-events: none; }
 .tools { position: absolute; right: 14px; top: 14px; display: grid; gap: 7px; justify-items: end; }
