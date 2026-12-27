@@ -33,8 +33,8 @@ h1 a { text-decoration: none; }
 .info .big ~ p + p { margin-top: 4px; }
 .label, .value { font: 13.5px/1.4 var(--mono); }
 .value { font-style: italic; }
-.notice { display: inline-block; margin-left: -9px; padding: 3px 9px 4px; font-weight: 600; background: var(--blush); border-radius: 7px; }
-.alerts { grid-column: 1 / 3; margin-top: -23px; }   /* sits just under the facts, inside the 32px gap */
+.notice { font-weight: 600; background: linear-gradient(transparent 48%, var(--blush) 48% 96%, transparent 96%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }   /* a highlighter stroke: ink and color both start on the column's edge */
+.alerts { grid-column: 1 / 3; margin-top: -27px; }   /* sits just under the facts, inside the 32px gap */
 .alerts p + p { margin-top: 6px; }
 .before { grid-column: 3; grid-row: 1 / span 2; }
 .check-end { display: none; }   /* phones only: there the list goes last */
@@ -284,7 +284,7 @@ tr.on .go { text-decoration-thickness: 2px; }
 footer p { margin-top: 14px; max-width: 72ch; }
 
 @media (max-width: 900px) {
-  .info { gap: 20px; } .alerts { margin-top: -11px; }
+  .info { gap: 20px; } .alerts { margin-top: -15px; }
   .info .big { font-size: 22px; }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .field { grid-template-columns: 1fr; }
@@ -313,7 +313,7 @@ footer p { margin-top: 14px; max-width: 72ch; }
   /* two answers side by side, then the folded list, then the map */
   .info { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; font-size: 14px; }
   .info .big { font-size: 21px; }
-  .alerts { grid-column: 1 / -1; margin: 0; }
+  .alerts { grid-column: 1 / -1; margin: -5px 0 0; }
   .before, #clam-check { display: none; }
   .check-end { display: block; }
   .check-end .checks { margin-top: 12px; }
