@@ -7,6 +7,7 @@
   const SEATTLE = [47.6062, -122.3321];
   const TZ = 'America/Los_Angeles';
   const HOME = [[47.06, -123.1], [48.16, -122.2]];   // Puget Sound, for the default view
+  const SOUND = [[47.04, -123.4], [48.97, -121.68]];   // the crab map opens on all the inland water, with land beside it for the names
   // The service behind DOH's own safety map, refreshed daily. Their open-data copy (Recreational_Shellfish_Beaches) can sit
   // for weeks: in Dec 2026 it was a month old and still listed closed beaches as open. Don't go back to it.
   const BEACH_LAYER = 'https://fortress.wa.gov/doh/arcgis2/arcgis/rest/services/Biotoxin/Biotoxin_v4/MapServer/6';
@@ -39,7 +40,7 @@
   }
 
   /* ---------- map ---------- */
-  const map = L.map('map', { minZoom: 6, maxZoom: 13, maxBounds: [[44, -131], [50.5, -118]], zoomSnap: 0.25, zoomDelta: 1, scrollWheelZoom: false, zoomControl: false, maxBoundsViscosity: 0.8, zoomAnimation: true, fadeAnimation: false }).fitBounds(HOME);
+  const map = L.map('map', { minZoom: 6, maxZoom: 13, maxBounds: [[44, -131], [50.5, -118]], zoomSnap: 0.25, zoomDelta: 1, scrollWheelZoom: false, zoomControl: false, maxBoundsViscosity: 0.8, zoomAnimation: true, fadeAnimation: true }).fitBounds(HOME);
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
   L.control.zoom({ position: 'bottomleft' }).addTo(map);
   const print = new L.PrintMap();   // goes on the map once the view, and for crab its areas, are known, so it is drawn only once
@@ -119,7 +120,7 @@
 
   // Each view owns one layer group; only the active one is on the map.
   const groups = { crab: L.layerGroup(), clams: L.layerGroup(), razors: L.layerGroup() };
-  const bounds = { crab: L.latLngBounds(HOME), clams: L.latLngBounds(HOME), razors: null };
+  const bounds = { crab: L.latLngBounds(SOUND), clams: L.latLngBounds(HOME), razors: null };
   let view = null, crabAreas = null, area = null;
 
   function setView(name, opts) {
@@ -137,7 +138,7 @@
     document.querySelectorAll('.nav a[data-tab]').forEach((a) => {
       if (a.dataset.tab === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    map.closePopup();
+    map.closePopup(); closeCrab();
     $('field').className = 'field ' + name + (onFloor() ? ' floor' : '');   // the clam view gives the map less room, so tell it to measure again
     map.invalidateSize({ animate: false });
     if (name === 'clams' && area) { frameArea(true); pickBeach(picked); return; }
@@ -226,7 +227,7 @@
     $('crab-pick').hidden = !floor;
     $('flip').children[floor ? 1 : 0].setAttribute('aria-current', 'true'); $('flip').children[floor ? 0 : 1].removeAttribute('aria-current');
     $('crab-title').textContent = 'Crab Areas'; $('crab-now').hidden = true;
-    if (!floor) { Seafloor.close(); return; }
+    if (!floor) { $('seas').replaceChildren(); Seafloor.close(); return; }
     if (!crabList) return;   // called again once the areas are known
     const [, id, asked] = location.hash.split('/'), a = crabList.areas.find((x) => x.id === id) || crabPick || crabList.areas.find((x) => x.id === '8-2'), seas = SEAS[a.id] || [], st = crabList.statuses.get(a.id);
     pickCrab(a);
@@ -236,8 +237,10 @@
     $('crab-now').hidden = false;
     $('crab-now').textContent = st.open ? 'Open through ' + st.end.replace(/, \d{4}$/, '') + (st.window.openNorthOf || st.window.openWestOf ? ', ' + st.note[0].toLowerCase() + st.note.slice(1) : '') : st.detail && /^Closed/.test(st.detail) ? st.detail : st.label;
     const sea = seas.includes(asked) ? asked : seas[0];
-    $('seas').innerHTML = seas.length < 2 ? '' : '<p class="label">Area ' + a.id + ' has two parts</p><div class="flip">' + seas.map((x) => '<a href="#seafloor/' + a.id + '/' + x + '"' + (x === sea ? ' aria-current="true"' : '') + '>' + esc(PARTS[a.id][x]) + '</a>').join('') + '</div>';
-    if (sea) Seafloor.open(sea, shared(sea) && sea === seas[0] ? a.label : null);
+    // The rest of the area is a signpost on the edge of the drawing, pointing the way the water goes on
+    const rest = seas.find((x) => x !== sea);
+    $('seas').innerHTML = rest ? '<a href="#seafloor/' + a.id + '/' + rest + '" title="The rest of area ' + a.id + '">' + esc(PARTS[a.id][rest]) + ' <i aria-hidden="true">→</i></a>' : '';
+    if (sea) Seafloor.open(sea, shared(sea) && sea === seas[0] ? a.label : null, rest);
     else Seafloor.none('There’s no seafloor drawing of ' + a.short + '. They cover Puget Sound, the San Juans and the eastern Strait.');
   }
 
@@ -275,15 +278,11 @@
     const b = a._layer.getBounds();
     if (b.getEast() - b.getWest() > 1.5) map.setView(a.label, 9);
     else map.fitBounds(b, { padding: [20, 20] });
-    a._layer.openPopup(L.latLng(a.label));
+    openCrab(a);
   }
 
-  const plainNote = (n) => n.replace(/^Pots; other gear open year-round$/, 'These dates are for crab pots. Other gear, like ring nets, is open all year.');
-  function crabPopup(a, st) {
-    const why = st.open ? '' : st.detail, repeats = why.startsWith(st.label);   // "Closed", then "Closed for winter": say it once
-    return specimen('', '', a.id + ' ' + a.short, [repeats ? why : st.label + (st.open ? ' through ' + st.end.replace(/, \d{4}$/, '') : ''), plainNote(st.note) || (repeats ? '' : why)], [SEAS[a.id] ? '<a href="#seafloor/' + a.id + '">Seafloor</a>' : '', link(CRAB_PAGE, 'WDFW crab rules')]);
-  }
-
+  const plainNote = (n) => n.replace(/^Pots; other gear open year-round$/, 'These dates are for crab pots. Other gear, like ring nets, is open all year.')
+    .replace(/^Pots; other gear and Columbia River open year-round$/, 'The Columbia River is open all year too.');
   // The part of a ring where keep(point) is true, cut along a line of latitude (axis 1) or longitude (axis 0).
   function clipRing(ring, axis, at, above) {
     const inside = (p) => (above ? p[axis] >= at : p[axis] <= at), out = [];
@@ -307,6 +306,94 @@
     return [{ rings: part(cut[2]), closed: false }, { rings: part(!cut[2]), closed: true }];
   }
 
+  // Each area's name and date sit on land beside it, with a line to its water. [lat, lon] of the near end of the name, and the side it runs to.
+  // The outer coast has open sea to write on, so those names have no line.
+  const BESIDE = { '8-2': [48.02, -122.18, 'right'], '9': [47.86, -122.27, 'right'], '10': [47.62, -122.25, 'right'], '11': [47.38, -122.25, 'right'], '12': [47.7, -122.99, 'left'], '13': [47.09, -122.52, 'right'],
+    '8-1': [48.3, -122.34, 'right'], '7': [48.62, -122.38, 'right'], '6': [48.02, -123.2, 'bottom'], '5': [48.06, -124.15, 'bottom'], '4': [48.2, -124.5, 'bottom'], '2-2': [46.95, -123.7, 'right'], '2-1': [46.55, -123.7, 'right'] };
+  const REACH = 120;   // close in, a name stays within this many pixels of its water
+  let placeNames = () => {};
+  Object.assign(map.createPane('leads').style, { zIndex: 655, pointerEvents: 'none' });   // over the names' soft edges, so each line reaches its box
+  // Choosing an area opens its name where it stands, so the water stays in view: any note, the seafloor and a way to close it.
+  let opened = null;
+  function openCrab(a, at) {
+    if (opened && opened !== a) { const was = opened; opened = null; was._spot = null; showName(was); }
+    opened = a;
+    a._spot = at && !inView(a) ? at : null;   // close in, the name's own place may be out of sight: open it where you tapped
+    pickCrab(a); placeNames(); showName(a);
+  }
+  function closeCrab() {
+    const a = opened;
+    if (!a) return;
+    opened = null; a._spot = null;
+    if (!floor && crabPick === a) pickCrab(null);
+    placeNames(); showName(a);
+  }
+  const inView = (a) => map.getBounds().pad(-0.04).contains(a.label);   // a name whose water is out of view would only be a scrap at the edge
+  function nameHTML(a, st) {
+    const note = st.open ? plainNote(st.note) : /^Closed for/.test(st.detail) ? '' : st.detail;
+    return '<b>' + esc(a.id) + '</b> ' + esc(a.short) + '<i>' + (st.open ? 'to ' + st.end.replace(/, \d{4}$/, '') : /^Closed/.test(st.label) ? 'closed' : 'check WDFW') + '</i>' +
+      (opened === a ? '<button type="button" class="shut-name" aria-label="Close">×</button>' + (note ? '<p>' + esc(note) + '</p>' : '') + (SEAS[a.id] ? '<a href="#seafloor/' + a.id + '">Seafloor</a>' : '') : '');
+  }
+  function showName(a) {
+    const el = a._tag && a._tag.getElement();
+    if (!el) return;
+    const open = opened === a, see = open || inView(a);
+    if (el.classList.contains('open') !== open) {
+      el.classList.remove('open'); el.style.margin = '';
+      const low = el.offsetHeight;
+      el.classList.toggle('open', open);
+      // A name to the left of its water only has the room between it and the frame
+      el.style.maxWidth = open && a._tag.options.direction === 'left' ? Math.max(118, Math.min(190, map.latLngToContainerPoint(a._tag.getLatLng()).x - 8)) + 'px' : '';
+      a._tag.setContent(nameHTML(a, crabList.statuses.get(a.id)));
+      a._grow = open ? (el.offsetHeight - low) / 2 : 0;
+    }
+    el.style.visibility = see ? '' : 'hidden';
+    for (const l of [a._lead, a._end]) if (l) { const o = see && !a._spot ? 1 : 0; if (l.options.opacity !== o) l.setStyle({ opacity: o, fillOpacity: o }); }
+    if (!open) return;
+    // It opens downward from the name, and stays inside the frame
+    const down = a._tag.options.direction === 'bottom' ? 0 : a._grow;
+    el.style.margin = down + 'px 0 0 0';
+    const m = $('map').getBoundingClientRect(), t = el.getBoundingClientRect(), into = (lo, hi, a0, a1) => (hi > a1 - 8 ? a1 - 8 - hi : lo < a0 + 8 ? a0 + 8 - lo : 0);
+    if (a._spot || inView(a)) el.style.margin = down + into(t.top, t.bottom, m.top, m.bottom) + 'px 0 0 ' + into(t.left, t.right, m.left, m.right) + 'px';
+  }
+  // Under the mouse: the name takes a pale tint and the shore firms up a little, less than when chosen
+  const mouse = matchMedia('(hover: hover)');
+  let hinted = null, hintWait = 0;
+  function hintCrab(a) {
+    if (!mouse.matches || a === hinted) return;
+    hinted = a;
+    for (const x of crabList ? crabList.areas : []) { const el = x._tag && x._tag.getElement(); if (el) el.classList.toggle('near', x === a); }
+    clearTimeout(hintWait);
+    hintWait = setTimeout(() => print.hint(hinted && hinted !== crabPick ? hinted.rings : null), 60);   // not for every area the mouse crosses
+  }
+  function nameAreas(areas, statuses) {
+    for (const a of areas) {
+      const st = statuses.get(a.id), [lat, lon, side] = BESIDE[a.id] || [...a.label, 'center'];
+      a._tag = L.tooltip({ permanent: true, opacity: 1, direction: side, offset: [0, 0], className: 'tag area' + (st.open ? '' : ' shut'), interactive: true })
+        .setLatLng([lat, lon]).setContent(nameHTML(a, st))
+        .on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          const on = e.originalEvent.target;
+          if (on.closest('a')) return;
+          if (on.closest('button')) closeCrab(); else if (opened !== a) openCrab(a);
+        }).on('mouseover', () => hintCrab(a)).on('mouseout', () => hintCrab(null)).addTo(groups.crab);
+      if (!BESIDE[a.id]) continue;
+      a._lead = L.polyline([a.label, [lat, lon]], { pane: 'leads', color: '#2E4A2E', weight: 1, interactive: false }).addTo(groups.crab);
+      a._end = L.circleMarker(a.label, { pane: 'leads', radius: 2, color: '#2E4A2E', weight: 1, fillColor: '#2E4A2E', fillOpacity: 1, interactive: false }).addTo(groups.crab);
+    }
+    placeNames = () => {
+      for (const a of areas) if (a._spot) a._tag.setLatLng(a._spot);
+      else if (!BESIDE[a.id]) a._tag.setLatLng(a.label);
+      else {
+        const p = map.project(a.label), d = map.project(BESIDE[a.id].slice(0, 2)).subtract(p), far = Math.hypot(d.x, d.y), at = map.unproject(p.add(d.multiplyBy(Math.min(1, REACH / far))));
+        a._tag.setLatLng(at); a._lead.setLatLngs([a.label, at]);
+      }
+    };
+    placeNames();
+  }
+  function hideNames() { if (view === 'crab' && crabList) crabList.areas.forEach(showName); }
+  map.on('zoomend', () => placeNames()).on('move zoomend moveend', hideNames).on('click', closeCrab);
+
   async function loadCrab() {
     const errBox = $('crab-error');
     errBox.hidden = true;
@@ -315,28 +402,26 @@
       const today = todayPacific();
       const byId = new Map(cfg.areas.map((a) => [a.id, a]));
       const statuses = new Map(cfg.areas.map((a) => [a.id, crabStatus(a, cfg, today)]));
-      groups.crab.clearLayers();
-      crabAreas = [];
+      groups.crab.clearLayers(); opened = null;
+      crabAreas = []; L.PrintMap.waters = [];
       L.geoJSON(geo, {
         style: { stroke: false, fillOpacity: 0 },   // the engraved map draws the areas; this layer only takes taps
         onEachFeature: (f, lyr) => {
           const a = byId.get(f.properties.AreaName);
           if (!a) return;
-          lyr.bindPopup(() => crabPopup(a, statuses.get(a.id)), POPUP);
-          lyr.on('popupopen', () => pickCrab(a)).on('popupclose', () => { if (!floor && crabPick === a) pickCrab(null); });   // closing the label lets go of the area
+          lyr.on('click', (e) => { L.DomEvent.stopPropagation(e); openCrab(a, e.latlng); });
+          lyr.on('mouseover', () => hintCrab(a)).on('mouseout', () => hintCrab(null));
           a._layer = lyr;
           const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
           a.rings = polys.flat();
+          L.PrintMap.waters.push({ rings: a.rings });
           crabAreas.push(...printAreas(a.rings, statuses.get(a.id)));
         }
       }).addTo(groups.crab);
       if (view === 'crab') print.setAreas(crabAreas).addTo(map);
-      for (const a of cfg.areas) {
-        a._tag = L.tooltip({ permanent: true, opacity: 1, direction: 'center', className: 'tag' + (statuses.get(a.id).open ? '' : ' shut'), interactive: false })
-          .setLatLng(a.label).setContent('<b>' + esc(a.id) + '</b> ' + esc(a.short)).addTo(groups.crab);
-      }
+      nameAreas(cfg.areas, statuses);
 
-      // Name and date carry each row. A note most of a region shares is said once, under the region's name.
+      // Name and date carry each row. A note most of a region shares is said once, at the top of its rows.
       const parts = cfg.regions.map((r) => {
         const areas = cfg.areas.filter((a) => a.region === r.id);
         const noteOf = (a) => {   // the status column already says closed, so only add what it doesn't
@@ -347,9 +432,9 @@
         const shared = notes.find((n) => n && notes.filter((m) => m === n).length > areas.length / 2);
         const part = table(['Area', r.name, 'Open Until'], areas.map((a) => {
           const st = statuses.get(a.id), sub = noteOf(a) === shared ? '' : noteOf(a);
-          return { open: st.open, key: a.id, cells: [a.id, { name: a.short, sub, go: () => { showMap(); if (floor) location.hash = '#seafloor/' + a.id; else if (a._layer) focusArea(a); } }, st.open ? st.end.replace(/, \d{4}$/, '') : /^Closed/.test(st.label) ? 'closed' : 'check WDFW'] };
+          return { open: st.open, key: a.id, cells: [a.id, { name: a.short, sub: plainNote(sub), go: () => { showMap(); if (floor) location.hash = '#seafloor/' + a.id; else if (a._layer) focusArea(a); } }, st.open ? st.end.replace(/, \d{4}$/, '') : /^Closed/.test(st.label) ? 'closed' : 'check WDFW'] };
         }));
-        if (shared) part.querySelectorAll('th')[1].insertAdjacentHTML('beforeend', '<small>' + esc(plainNote(shared)) + '</small>');
+        if (shared) part.querySelector('tbody').insertAdjacentHTML('afterbegin', '<tr class="said"><td></td><td colspan="2"><small>' + esc(plainNote(shared)) + '</small></td></tr>');
         part.className = 'three';
         return part;
       });
@@ -358,6 +443,7 @@
       crabList = { areas: cfg.areas, statuses };
       pickCrab(crabPick && byId.get(crabPick.id));
       if (floor) showFloor();
+      hideNames();
 
       const open = cfg.areas.filter((a) => statuses.get(a.id).open), shut = cfg.areas.filter((a) => !statuses.get(a.id).open);
       const ends = new Map();
@@ -646,9 +732,8 @@
     const row = $('areas');   // on a phone the areas are one swipeable line: keep the chosen one in sight
     row.scrollTo({ left: a.button.offsetLeft - row.offsetLeft - (row.clientWidth - a.button.offsetWidth) / 2, behavior: first ? 'auto' : 'smooth' });
     a.keys = new Set(a.beaches.map((x) => x.key));
-    const open = a.beaches.filter(goes).sort((x, y) => x.miles - y.miles), tox = a.beaches.filter((b) => b.kind === 'tox').length;
+    const open = a.beaches.filter(goes).sort((x, y) => x.miles - y.miles);
     $('area-name').textContent = a.name;
-    $('area-count').textContent = open.length + ' open' + (tox ? ', ' + tox + ' closed for health' : '');
     drawScene(a);
     // Every beach here: open first, then conditional, health closures and the rest, nearest first in each
     const order = ['open', 'cond', 'tox', 'season'], all = a.beaches.slice().sort((x, y) => order.indexOf(x.kind) - order.indexOf(y.kind) || x.miles - y.miles);
@@ -969,7 +1054,7 @@
     const row = document.createElement('div');
     row.className = 'cards';
     row.innerHTML = items.map((c) => '<div class="card' + (c.solid ? ' solid' : '') + '"><div class="top"><span class="day">' + esc(c.day) + '</span><span class="big">' + esc(c.big) + '</span></div><div class="body"><p class="label">' +
-      esc(c.label) + '<span> low</span></p><p class="where">' + esc(c.text) + '</p><p class="state">' + esc(c.state) + '</p></div></div>').join('');
+      esc(c.label) + '<span> low tide</span></p><p class="where">' + esc(c.text) + '</p><p class="state">' + esc(c.state) + '</p></div></div>').join('');
     return row;
   }
 

@@ -13,12 +13,12 @@
     { "id": "8-2", "region": "sound", "short": "Everett",     "label": [48.03, -122.30], "seasonal": true, "windows": [{ "from": "2026-10-10", "to": "2026-12-31" }] },
     { "id": "9",   "region": "sound", "short": "Edmonds",     "label": [47.92, -122.46], "seasonal": true, "windows": [{ "from": "2026-10-01", "to": "2026-12-31" }] },
     { "id": "10",  "region": "sound", "short": "Seattle",     "label": [47.62, -122.43], "seasonal": true, "windows": [] },
-    { "id": "11",  "region": "sound", "short": "Tacoma",      "label": [47.36, -122.41], "seasonal": true, "windows": [] },
+    { "id": "11",  "region": "sound", "short": "Tacoma",      "label": [47.41, -122.37], "seasonal": true, "windows": [] },
     { "id": "12",  "region": "sound", "short": "Hood Canal",  "label": [47.66, -122.82], "seasonal": true, "windows": [{ "from": "2026-10-01", "to": "2026-12-31", "note": "North of Ayock Point only", "openNorthOf": 47.508 }] },
-    { "id": "13",  "region": "sound", "short": "South Sound", "label": [47.18, -122.74], "seasonal": true, "windows": [] },
+    { "id": "13",  "region": "sound", "short": "South Sound", "label": [47.17, -122.63], "seasonal": true, "windows": [] },
 
     { "id": "8-1", "region": "north", "short": "Deception Pass", "label": [48.27, -122.50], "seasonal": true, "windows": [{ "from": "2026-10-10", "to": "2026-12-31" }] },
-    { "id": "7",   "region": "north", "short": "San Juans",      "label": [48.56, -122.98], "seasonal": true, "windows": [{ "from": "2026-10-01", "to": "2026-12-31", "note": "North and South (Bellingham)" }] },
+    { "id": "7",   "region": "north", "short": "San Juans",      "label": [48.52, -122.75], "seasonal": true, "windows": [{ "from": "2026-10-01", "to": "2026-12-31", "note": "North and South (Bellingham)" }] },
     { "id": "6",   "region": "north", "short": "Port Angeles",   "label": [48.20, -123.25], "seasonal": true, "windows": [{ "from": "2026-10-01", "to": "2026-12-31", "note": "Incl. Port Angeles Harbor, Discovery Bay" }] },
     { "id": "5",   "region": "north", "short": "Sekiu",          "label": [48.27, -124.15], "seasonal": true, "windows": [{ "from": "2026-10-01", "to": "2026-12-31" }] },
     { "id": "4",   "region": "north", "short": "Neah Bay",       "label": [48.40, -124.85], "windows": [

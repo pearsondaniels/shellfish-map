@@ -37,14 +37,15 @@
 
   <div class="sect" id="map-card">
     <div data-view="crab"><h2 id="crab-title">Crab Areas</h2><p class="sub" id="crab-now" hidden></p></div><h2 data-view="clams" hidden>Where to Dig</h2><h2 data-view="razors" hidden>Razor Clam Beaches</h2>
-    <nav class="flip" id="flip" data-view="crab" aria-label="View"><a href="#crab">Map</a><a href="#seafloor">Seafloor</a></nav>
   </div>
   <div class="areas" id="areas" data-view="clams" role="group" aria-label="Choose an area" hidden></div>
   <div class="areas crab-pick" id="crab-pick" role="group" aria-label="Choose a crab area" hidden></div>
   <section class="field" id="field">
     <div class="plate">
       <div class="window"><div id="map" role="region" aria-label="Map of crab areas and shellfish beaches"></div>
+        <nav class="flip" id="flip" data-view="crab" aria-label="View"><a href="#crab">Map</a><a href="#seafloor">Seafloor</a></nav>
         <div class="stage" id="stage" hidden><nav id="seas" aria-label="Seafloors in this area"></nav><canvas id="sea" tabindex="0" role="application" aria-label="Turnable drawing of the seafloor. Arrow keys move it, Shift with arrow keys turns and tilts it, plus and minus zoom."></canvas>
+    <div id="sea-shine" aria-hidden="true"></div>
     <p id="sea-wait">Drawing the seafloor…</p>
     <div id="over"><svg id="pot" hidden aria-hidden="true"><defs><linearGradient id="pot-shade" gradientUnits="userSpaceOnUse" y1="0" y2="0"><stop offset="0" stop-color="#E07A5A" stop-opacity=".8"/><stop offset=".45" stop-color="#F3A48C" stop-opacity=".45"/><stop offset="1" stop-color="#E07A5A" stop-opacity=".8"/></linearGradient></defs><path id="pot-foot"/><path id="pot-column" fill="url(#pot-shade)"/><path id="pot-ripple"/><path id="pot-stick"/><path id="pot-white"/><path id="pot-red"/><path id="pot-body"/></svg><div id="depth" class="tip" hidden></div></div>
     <div class="tools">
@@ -52,7 +53,8 @@
       <button type="button" id="home">Reset</button>
       <svg id="north" viewBox="0 0 14 22" role="img" aria-label="North"><path d="M7 1 L12 11 L7 8.5 L2 11 Z" fill="#2E4A2E"/><text x="7" y="21" text-anchor="middle" font-size="10" fill="#2E4A2E" font-family="Hanken Grotesk">N</text></svg>
     </div>
-    <div id="spot" class="specimen"><p class="note" style="margin:0"><span class="mouse">Point anywhere for a depth. Click to mark a spot.<br>Pinch to zoom. Hold Shift to turn.</span><span class="touch">Tap for a depth. Drag to move.<br>Two fingers: twist to turn, slide up or down to tilt, pinch to zoom.</span></p></div></div></div>
+    <details id="help"><summary aria-label="How to use the seafloor">?</summary><div><p><span class="mouse">Point anywhere for a depth. Click to mark a spot.<br>Pinch to zoom. Hold Shift to turn.</span><span class="touch">Tap for a depth. Drag to move.<br>Two fingers: twist to turn, slide up or down to tilt, pinch to zoom.</span></p></div></details>
+    <div id="spot" class="specimen"></div></div></div>
       <div class="legend" id="legend">
         <span data-view="crab"><i class="sw open"></i>open</span>
         <span data-view="crab"><i class="sw shut"></i>closed</span>
@@ -69,14 +71,20 @@
         <span class="deep" data-view="crab">shallow<i class="depth"></i>300 ft+</span>
       </div>
       <div id="under-sea" class="under-sea"><div class="range"><p class="label"><span>Pot Depths</span><span id="band"></span></p>
-      <div class="slot"><input type="range" id="lo" min="0" max="300" step="5" value="20" aria-label="Shallowest pot depth in feet"><input type="range" id="hi" min="0" max="300" step="5" value="80" aria-label="Deepest pot depth in feet"></div></div>
-    <div class="legend"><span><i class="sw" style="background:#E9C878"></i>your pot depths</span><span>shallow<i class="tints"></i>500 ft+</span><span><i class="sw shut"></i>closed to crabbing</span></div>
-      <p class="note">Depths are from NOAA’s 2023 survey model, in feet below average low tide. Slopes are drawn 9 times steeper than life. Not for navigation. Lines are where crab areas meet.</p></div>
+      <div class="slot"><input type="range" id="lo" min="0" max="300" step="5" value="20" aria-label="Shallowest pot depth in feet"><input type="range" id="hi" min="0" max="300" step="5" value="80" aria-label="Deepest pot depth in feet"></div>
+      <div class="legend"><span><i class="sw" style="background:#CDD9BC"></i>your pot depths</span><span><i class="sw" style="background:#E9C065"></i>good ground</span></div></div>
+      <div class="range"><p class="label"><span>Water Depth</span><span>0 to 500 ft+</span></p>
+      <div class="slot"><i class="tints"></i></div>
+      <div class="legend"><span><i class="sw shut"></i>closed to crabbing</span></div></div>
+      <p class="note">Not for navigation. Good ground is a place to start, not a record of catches.</p>
+      <details class="note"><summary>About these depths</summary>
+      <p>Depths are from NOAA’s 2023 survey model, in feet below average low tide. Slopes are drawn 9 times steeper than life. Lines are where crab areas meet.</p>
+      <p>Good ground is at your pot depths, gentle, charted as sand or mud, and near mapped eelgrass or a drop-off. Bottom type and slack water are from NOAA, eelgrass from Washington DNR.</p></details></div>
     </div>
     <div class="list" data-view="crab"><p id="crab-error" class="error" hidden></p><div id="crab-a"></div><div id="crab-b"></div><div id="crab-c"></div></div>
     <div class="list scene" data-view="clams" hidden>
       <p id="beach-error" class="error" hidden></p>
-      <div class="scene-head"><h3 id="area-name" aria-live="polite">Loading beaches…</h3><p id="area-count" class="value"></p></div>
+      <div class="scene-head"><h3 id="area-name" aria-live="polite">Loading beaches…</h3></div>
       <div class="art" id="art" hidden><div id="art-wait" aria-hidden="true"></div><img id="art-img" alt=""><div id="pins"></div><svg id="compass" viewBox="-40 -30 80 60" role="img" aria-label="Compass"></svg></div>
       <div class="legend" id="art-key" hidden>
         <span data-kind="open"><i class="spot open"></i>open</span>
@@ -99,7 +107,7 @@
     <p class="note" id="tide-note"></p>
   </section>
   <section data-view="razors" aria-label="Razor clam dig days" hidden>
-    <div class="sect"><h2>Next Digs</h2><span class="sub">times are low tide</span></div>
+    <div class="sect"><h2>Next Digs</h2></div>
     <div id="razor-cal"></div>
     <div id="razor-months" class="digcal" hidden></div>
     <p id="razor-note" class="note"></p>
@@ -111,7 +119,7 @@
 </main>
 
 <footer>
-  <div class="sect"><h2>About This Page</h2></div>
+  <h2>About This Page</h2>
   <p>Emergency rules override everything here. This site is unofficial: beach status is live from the state Department of Health and WDFW and tides are from NOAA, but crab dates are kept by hand and can lag WDFW.</p>
 </footer>
 
