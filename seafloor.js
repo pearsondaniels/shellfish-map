@@ -349,14 +349,15 @@
     if (wide && shown > 0) { gl.uniform1f(U.here, shown); paint(wide.mesh, wide.count, 3, 4, wide.w, wide.h, wide.aspect, wide.place, wide.into(own), wide.into(boxB), 1); }
     $('north').style.transform = 'rotate(' + view.turn + 'deg)';
     if (leaving) return;
-    const taken = [...signpost(), ...controls];   // a name that would land on the signpost or on a name already placed waits until you zoom in
+    const taken = [...signpost(), ...controls];   // a name that would land on the signpost, the pot or a name already placed waits until you zoom in
+    if (pot) { const low = rise(height(...pot)), a = project([...pot, low]), b = project([...pot, Math.max(0, low)]); taken.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 10, 30, Math.abs(a[1] - b[1]) / 2 + 44]); }
     for (const s of signs) {
       if (view.zoom < s.from) { s.el.hidden = true; continue; }
       put(s.el, s.at);
       if (s.el.hidden) continue;
       const [x, y] = project([s.at[0], s.at[1], rise(height(...s.at))]), w = s.half || (s.half = s.el.firstChild.offsetWidth / 2 + 3);
       if (s.tier && (x < w + 4 || x > W - w - 4 || y < 13 || y > Ht - 13)) { s.el.hidden = true; continue; }   // no half names at the edge
-      if (taken.some((t) => Math.abs(t[0] - x) < t[2] + w + (s.tier ? 14 : 0) && Math.abs(t[1] - y) < (t[3] || 19) + (s.tier ? 8 : 0))) s.el.hidden = true; else taken.push([x, y, w]);
+      if (taken.some((t) => Math.abs(t[0] - x) < t[2] + w + (s.tier ? 22 : 0) && Math.abs(t[1] - y) < (t[3] || 19) + (s.tier ? 16 : 0))) s.el.hidden = true; else taken.push([x, y, w]);
     }
     if (pot) buoy();
   }
@@ -401,7 +402,7 @@
   const put = (el, [x, y]) => { const [px, py] = project([x, y, rise(height(x, y))]); el.style.transform = 'translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px)'; el.hidden = px < 0 || py < 0 || px > W || py > Ht; };
   // Where the buttons are, as [x, y, half width, half height plus half a name], so no name hides under one
   let controls = [];
-  const findControls = () => { const o = canvas.getBoundingClientRect(); controls = [...document.querySelectorAll('#flip, .tools button, #help summary, #shut')].map((e) => e.getBoundingClientRect()).filter((b) => b.width).map((b) => [b.left - o.left + b.width / 2, b.top - o.top + b.height / 2, b.width / 2 + 3, b.height / 2 + 11]); };
+  const findControls = () => { const o = canvas.getBoundingClientRect(); controls = [...document.querySelectorAll('#flip, .tools button, #help summary, #shut, #spot:not(:empty)')].map((e) => e.getBoundingClientRect()).filter((b) => b.width).map((b) => [b.left - o.left + b.width / 2, b.top - o.top + b.height / 2, b.width / 2 + 3, b.height / 2 + 11]); };
   const sign = (name, lat, lon, tier) => {
     const el = document.createElement('div'), at = ground(lat, lon); el.className = tier ? 'sign small' : 'sign';
     el.append(Object.assign(document.createElement('span'), { textContent: name })); el.hidden = true; $('over').append(el);
@@ -427,7 +428,7 @@
     const h = height(...p);
     if (!keep) { tip.hidden = false; tip.textContent = words(h); tip.style.left = Math.min(W - tip.offsetWidth - 6, px + 14) + 'px'; tip.style.top = Math.max(6, py - 34) + 'px'; return; }
     pot = p; $('pot').removeAttribute('hidden');
-    card(); ask();
+    card(); findControls(); ask();
   }
   function card() {
     const p = pot, h = height(...p);

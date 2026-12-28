@@ -7,7 +7,7 @@
   'use strict';
   const INK = '#2E4A2E', PAPER = '#F5F0E6';
   const BANDS = [-91, -30, -9];   // 300, 100 and 30 ft
-  const WASH = ['#9CC8CD', '#B2D5D8', '#C6E0DF', '#D9EAE5'], SHUT = '#F3D3C2';   // deepest water first; closed areas
+  const WASH = ['#9CC8CD', '#B2D5D8', '#C6E0DF', '#D9EAE5'], SHUT = '#F3D3C2', FADE = 0.6;   // deepest water first; closed areas
   const LAND = [242, 235, 214], SHADE = [176, 184, 134], PEAK = [250, 247, 236];
   const T = 256, PAD = 30, SIZE = 512;
   const FINEST = 10;   // beyond this the source has no real Puget Sound depths, only blocky artifacts, so scale up instead
@@ -101,11 +101,10 @@
       return this;
     },
 
-    /** Ink a heavier line around one area's water (its rings), or null for none. Repaints the tiles on show from what they already hold. */
+    /** Ink a heavier line around one area's water (its rings) and fade the other areas, or null for none. Repaints the tiles on show from what they already hold. */
     choose(rings) {
       if (rings === this._chosen) return this;
-      const near = (c) => [this._chosen, rings].some((r) => r && touches(r, c.at));
-      const redo = Object.values(this._tiles || {}).map((t) => t.el).filter((c) => c.paint && near(c));
+      const redo = Object.values(this._tiles || {}).map((t) => t.el).filter((c) => c.paint);
       this._chosen = rings;
       redo.forEach((c) => c.paint());
       return this;
@@ -142,7 +141,7 @@
         .then((parts) => {
           if (c.gone) return;
           c.at = coords;
-          c.paint = () => { compose(c, parts, coords, dpr, areas, plain); if (areas && this._chosen && touches(this._chosen, coords)) emphasize(c, parts, coords, dpr, this._chosen, 2.2); if (areas && this._hint && this._hint !== this._chosen && touches(this._hint, coords)) emphasize(c, parts, coords, dpr, this._hint, 1.3); };
+          c.paint = () => { compose(c, parts, coords, dpr, areas, plain, this._chosen); if (areas && this._chosen && touches(this._chosen, coords)) emphasize(c, parts, coords, dpr, this._chosen, 2.2); if (areas && this._hint && this._hint !== this._chosen && touches(this._hint, coords)) emphasize(c, parts, coords, dpr, this._hint, 1.3); };
           c.paint();
           done(null, c);
         })
@@ -374,11 +373,20 @@
     w.setTransform(1, 0, 0, 1, 0, 0); w.globalCompositeOperation = 'destination-out'; w.drawImage(land, 0, 0);
     for (let i = 0; i < 16; i++) l.drawImage(water, Math.cos(i * Math.PI / 8) * wide, Math.sin(i * Math.PI / 8) * wide);
     l.globalCompositeOperation = 'destination-out'; l.drawImage(water, 0, 0);
+    if (rings.outer) {
+      // Only the outer edge is heavy: take the line off the islands, and off anything well inside
+      const { X, Y } = onTile(coords), reach = 2 ** coords.z / 212;
+      const run = (g, list) => { g.beginPath(); for (const ring of list) { ring.forEach(([lon, lat], i) => (i ? g.lineTo(X(lon), Y(lat)) : g.moveTo(X(lon), Y(lat)))); g.closePath(); } };
+      w.globalCompositeOperation = 'source-over'; w.clearRect(0, 0, c.width, c.height); w.scale(dpr, dpr); w.lineJoin = 'round';
+      run(w, rings.outer); w.fill(); w.globalCompositeOperation = 'destination-out'; w.lineWidth = Math.max(18, reach * 3); w.stroke();
+      l.drawImage(water, 0, 0);
+      l.scale(dpr, dpr); l.lineJoin = 'round'; l.lineWidth = Math.max(9, reach); run(l, rings.islands); l.fill(); l.stroke();
+    }
     const out = c.getContext('2d');
     out.setTransform(1, 0, 0, 1, 0, 0); out.drawImage(line2, 0, 0);
   }
 
-  function compose(c, parts, coords, dpr, areas, plain) {
+  function compose(c, parts, coords, dpr, areas, plain, chosen) {
     const g = c.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.scale(dpr, dpr);
@@ -420,6 +428,14 @@
         g.moveTo(X(p[0]), Y(p[1])); g.lineTo(X(q[0]), Y(q[1]));
       }
       g.stroke();
+      // With one area chosen, the rest fade back so it keeps the only full color
+      if (chosen) {
+        water = water || sheet(); water.width = c.width; water.height = c.height;
+        const w = water.getContext('2d');
+        w.scale(dpr, dpr); w.fillStyle = PAPER; w.fillRect(0, 0, SIZE, SIZE);
+        if (touches(chosen, coords)) { w.globalCompositeOperation = 'destination-out'; flood(w, [{ rings: chosen }], coords); }
+        g.globalAlpha = FADE; g.drawImage(water, 0, 0, SIZE, SIZE); g.globalAlpha = 1;
+      }
     }
 
     // 3. Land goes over it all

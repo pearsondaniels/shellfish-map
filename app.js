@@ -414,6 +414,7 @@
           a._layer = lyr;
           const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
           a.rings = polys.flat();
+          a.rings.outer = polys.map((p) => p[0]); a.rings.islands = polys.flatMap((p) => p.slice(1));   // the chosen area's line skips its islands
           L.PrintMap.waters.push({ rings: a.rings });
           crabAreas.push(...printAreas(a.rings, statuses.get(a.id)));
         }
