@@ -8,6 +8,7 @@
   const INK = '#2E4A2E', PAPER = '#F5F0E6';
   const BANDS = [-91, -30, -9];   // 300, 100 and 30 ft
   const WASH = ['#9CC8CD', '#B2D5D8', '#C6E0DF', '#D9EAE5'], SHUT = '#F3D3C2';   // deepest water first; closed areas
+  const LAND = [242, 235, 214], SHADE = [176, 184, 134], PEAK = [250, 247, 236];
   const T = 256, PAD = 30, SIZE = 512;
   const FINEST = 10;   // beyond this the source has no real Puget Sound depths, only blocky artifacts, so scale up instead
   const SRC = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/';
@@ -163,7 +164,7 @@
     const [a, b, c, d] = range(z);
     return x >= a && x <= c && y >= b && y <= d;
   }
-  const DRAWN = 'a907c33e';   // changes with the pictures (bake-map.mjs sets it), so a browser never mixes old and new ones
+  const DRAWN = '8481bd3c';   // changes with the pictures (bake-map.mjs sets it), so a browser never mixes old and new ones
   const kept = new Map();   // so going back to a tab needs no second look at the network
   function picture(kind, { z, x, y }) {
     const src = 'images/map/' + kind + '/' + z + '-' + x + '-' + y + '.webp?v=' + DRAWN;
@@ -213,7 +214,7 @@
   };
 
   /* ---------- hills and trees, as in the clam drawings ---------- */
-  const FIRS = ['#C9DBB4', '#B9D0A6', '#D3DFB8'], CROWNS = ['#EBE2A6', '#DEE3B0', '#F0D7A6'];
+  const FIRS = ['#9DBB84', '#86A872', '#B3C78E'], CROWNS = ['#EBD27C', '#D5D68E', '#EBC88E'];
   const chance = (a, b, c) => { let t = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b + 0x7F4A7C15, 0xC2B2AE35) ^ Math.imul(c + 11, 0x27D4EB2F); t = Math.imul(t ^ (t >>> 15), 0x2C1B3C6D); t = Math.imul(t ^ (t >>> 12), 0x297A2D39); return ((t ^ (t >>> 15)) >>> 0) / 4294967296; };
   const patchy = (x, y, salt) => { const a = Math.floor(x), b = Math.floor(y), e = (t) => t * t * (3 - 2 * t), u = e(x - a), v = e(y - b); return (chance(a, b, salt) * (1 - u) + chance(a + 1, b, salt) * u) * (1 - v) + (chance(a, b + 1, salt) * (1 - u) + chance(a + 1, b + 1, salt) * u) * v; };
   function fir(g, x, y, h, tint) {
@@ -259,15 +260,30 @@
     const inland = (x, y, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => shore.at(x + a, y + b) > dry);
     // Hills stand up from the page. Only their slopes are ruled; flat ground stays clean paper.
     const tall = 0.0145 * 1.4 ** Math.max(-2, Math.min(3, coords.z - 9)), lift = (x, y) => Math.min(28, Math.max(0, ground.at(x, y)) * tall);
+    // The land's color: parchment, olive on slopes turned from the light (the northwest, as on the seafloor), pale on the high peaks.
+    // Heights soften as you zoom out, so the light is raised to match.
+    const tone = () => {
+      const N = SIZE / 2, c = Object.assign(document.createElement('canvas'), { width: N, height: N }), t = c.getContext('2d'), im = t.createImageData(N, N);
+      const steep = 2.6 * 1.22 ** (9 - Math.min(12, coords.z)) / (156543 * 0.67 / 2 ** coords.z) / 6, mix = (a, b, k) => a + (b - a) * k, step = (v, a, b) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+      for (let j = 0, q = 0; j < N; j++) for (let i = 0; i < N; i++, q += 4) {
+        const x = i * 2 + 1, y = j * 2 + 1, h = ground.at(x, y), a = (Math.max(0, ground.at(x - 3, y)) - Math.max(0, ground.at(x + 3, y))) * steep, b = (Math.max(0, ground.at(x, y + 3)) - Math.max(0, ground.at(x, y - 3))) * steep;
+        const lit = (-0.55 * a + 0.6 * b + 0.72) / (Math.hypot(a, b, 1) * 1.087), dark = Math.max(0, Math.min(1, (0.64 - lit) * 1.5)), bright = Math.max(0, Math.min(1, (lit - 0.68) * 2.2)), high = step(h, 900, 1900);
+        for (let k = 0; k < 3; k++) im.data[q + k] = mix(mix(mix(LAND[k], PEAK[k], high * 0.8), SHADE[k], dark * (1 - high * 0.35)), PEAK[k], bright * 0.6);
+        im.data[q + 3] = 255;
+      }
+      t.putImageData(im, 0, 0);
+      return c;
+    };
     return {
       depth(g) {
         g.fillStyle = WASH[0]; g.fillRect(0, 0, SIZE, SIZE);
         BANDS.forEach((t, i) => { ground.trace(g, t); g.fillStyle = WASH[i + 1]; g.fill('evenodd'); });
       },
-      // Land is bare paper with engraved hills and trees, inside a firm shoreline
+      // Land is a warm wash with engraved hills and trees, inside a firm shoreline
       land(g) {
         g.lineJoin = g.lineCap = 'round'; g.strokeStyle = INK;
-        shore.trace(g, 0); g.fillStyle = PAPER; g.fill();
+        const wash = g.createPattern(tone(), 'no-repeat'); wash.setTransform(new DOMMatrix([2, 0, 0, 2, 0, 0]));
+        shore.trace(g, 0); g.fillStyle = PAPER; g.fill(); g.fillStyle = wash; g.fill();
         g.save(); g.clip();
         const ox = coords.x * SIZE, oy = coords.y * SIZE, ROW = 7, COL = 8, small = coords.z < 8 ? 0.8 : 1, rows = new Map();
         // Every tree has its own place and the zoom it first shows at. Zooming in keeps them all and adds more between; zooming out only thins them.
@@ -275,10 +291,10 @@
           const s = 2 ** (coords.z - l), w = COL * s, h = ROW * s;
           for (let j = Math.floor((oy - 8) / h) - 1; j <= (oy + SIZE + 34) / h; j++) for (let i = Math.floor((ox - 12) / w) - 1; i <= (ox + SIZE + 12) / w; i++) {
             const luck = chance(i, j, l * 16);
-            if (luck < 0.45) continue;
+            if (luck < 0.38) continue;
             // Groves keep most of their shape from one zoom to the next: each shares two of its three layers with the one before
             const wood = 0.4 * patchy(i / 7, j / 7, l) + 0.35 * patchy(i / 14, j / 14, l - 1) + 0.25 * patchy(i / 28, j / 28, l - 2);
-            if (wood < 0.545) continue;
+            if (wood < 0.525) continue;
             const X = (i + 0.2 + 0.6 * chance(i, j, l * 16 + 1)) * w - ox, Y = (j + chance(i, j, l * 16 + 2)) * h - oy, row = Math.round((Y + oy) / ROW);
             if (X < -12 || X > SIZE + 12 || !inland(X, Y, 7)) continue;
             if (!rows.has(row)) rows.set(row, []);
@@ -289,7 +305,7 @@
           const y = j * ROW - oy, line = [];
           for (let x = -4; x <= SIZE + 4; x += 4) line.push([x, y - lift(x, y), lift(x, y)]);
           // The ground in front hides what is behind it
-          g.beginPath(); g.moveTo(-4, y + 1); for (const [x, Y] of line) g.lineTo(x, Y); g.lineTo(SIZE + 4, y + 1); g.closePath(); g.fillStyle = PAPER; g.fill();
+          g.beginPath(); g.moveTo(-4, y + 1); for (const [x, Y] of line) g.lineTo(x, Y); g.lineTo(SIZE + 4, y + 1); g.closePath(); g.fillStyle = wash; g.fill();
           g.beginPath();
           for (let i = 1; i < line.length; i++) { const p = line[i - 1], q = line[i]; if (Math.min(p[2], q[2]) > 2.4 && Math.abs(p[2] - q[2]) > 0.55 && inland(q[0], y, 3)) { g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); } }
           g.lineWidth = 0.5; g.globalAlpha = 0.5; g.stroke(); g.globalAlpha = 1;
