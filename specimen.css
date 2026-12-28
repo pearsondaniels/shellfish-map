@@ -42,7 +42,14 @@ h1 a { text-decoration: none; }
 .sub { font-size: 14px; color: var(--ink-soft); }
 
 .art { position: relative; }
-.art img { display: block; width: 100%; height: auto; mix-blend-mode: multiply; }
+.art img { display: block; width: 100%; height: auto; mix-blend-mode: multiply; transform: translate(var(--x, 0), var(--y, 0)) scale(var(--z, 1)); transform-origin: 0 0; -webkit-user-drag: none; }
+/* Zoomed in, the drawing is seen through a window */
+#art-view { position: relative; touch-action: pan-y; border-radius: 16px; } #art-view.zoomed { overflow: hidden; overflow: clip; touch-action: none; cursor: grab; box-shadow: 0 0 0 1px var(--ink); user-select: none; -webkit-user-select: none; } #art-view.zoomed:active { cursor: grabbing; }
+#pins { position: absolute; left: var(--x, 0); top: var(--y, 0); width: calc(100% * var(--z, 1)); aspect-ratio: var(--shape); pointer-events: none; } #pins .spot { pointer-events: auto; }
+.nm { position: absolute; visibility: hidden; padding: 0 5px 1px; white-space: nowrap; font: 500 12px/1.35 var(--font); background: rgba(245,240,230,.9); border-radius: 5px; } .nm.on { visibility: visible; animation: sign .25s; }
+.nm.r { transform: translate(11px, -50%); } .nm.l { transform: translate(calc(-100% - 11px), -50%); } .nm.b { transform: translate(-50%, 10px); } .nm.t { transform: translate(-50%, calc(-100% - 10px)); }
+.art-tools { display: flex; gap: 6px; } .art-tools[hidden], .art-tools [hidden] { display: none; }
+.art-tools button { min-width: 34px; height: 34px; padding: 0 10px; font-size: 13.5px; background: var(--cream); border: var(--outline); border-radius: 10px; } .art-tools button:hover { background: var(--sea-1); } .art-tools button:disabled { opacity: .4; background: none; cursor: default; }
 /* While a drawing loads: its outline shimmers, then the picture, dots and compass fade in together */
 .art img, #pins, #compass { transition: opacity .25s; }
 .art.waiting img, .art.waiting #pins, .art.waiting #compass { opacity: 0; transition: none; pointer-events: none; }
@@ -204,7 +211,7 @@ small { display: block; font-size: 12.5px; line-height: 1.35; }
 .areas button[aria-pressed=true] { background: var(--sea-3); box-shadow: inset 0 0 0 1px var(--ink); }
 .field.clams { grid-template-columns: 316px minmax(0, 1fr); gap: 30px; }
 .field.clams .window { height: 640px; }
-.scene-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.scene-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .scene h3 { white-space: nowrap; font-size: 24px; font-weight: 500; letter-spacing: -.015em; }
 .scene > div + div { margin-top: 0; }
 .scene .art { margin-top: 10px; }
@@ -484,6 +491,8 @@ footer h2 { font-size: 13.5px; font-weight: 500; letter-spacing: 0; color: var(-
 /* the drawing's compass, in the empty lower right corner */
 #compass { position: absolute; right: 0; top: 0; width: 80px; height: 60px; pointer-events: none; overflow: visible; }
 #compass text { font: 600 13px var(--font); fill: var(--ink); }
+#art-view.zoomed ~ #compass { right: 8px; top: 8px; background: rgba(245,240,230,.88); border-radius: 12px; }
+@media (max-width: 620px) { .scene-head { position: relative; gap: 8px; flex-wrap: nowrap; } .scene h3 { min-width: 0; font-size: clamp(19px, 5.6vw, 24px); line-height: 1.15; white-space: normal; } .art-tools { flex: none; } #art-home { position: absolute; z-index: 2; left: 8px; top: calc(100% + 18px); } }
 @media (max-width: 620px) { #compass { width: 56px; height: 42px; } #compass text { font-size: 16px; } }
 
 .two-fingers { position: absolute; z-index: 900; top: 50%; left: 50%; margin: 0; transform: translate(-50%, -50%); padding: 7px 14px 8px; font: 500 14.5px/1.3 var(--font); color: var(--ink); background: var(--cream); border: var(--outline); border-radius: 10px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s; }

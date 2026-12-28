@@ -740,7 +740,7 @@
     const cap = Math.max(10, open.length + 5), list = table(['Beach', 'Status', 'Miles'], all.map((b) => ({
       open: goes(b), key: b.key,
       cells: [{
-        name: b.name, mark: b.kind, go: () => pickBeach(b),
+        name: b.name, mark: b.kind, go: () => { pickBeach(b); drawing.show(b); },
         sub: goes(b) ? [b.species.length ? 'No ' + b.species.join(', ').toLowerCase() : '', b.oysterRule ? 'Oysters ' + shortRule(b.oysterRule).toLowerCase() : ''].filter(Boolean).join('. ') : ''
       }, b.kind === 'open' ? 'open' : b.kind === 'cond' ? 'conditional' : b.kind === 'tox' ? 'health closure' : /unclassified/i.test(b.status) ? 'not monitored' : 'closed', b.miles.toFixed(0)]
     })), { num: [2], cap: all.length - cap < 4 ? all.length : cap });
@@ -759,6 +759,7 @@
     $('beach-card').hidden = !b;
     if (b) $('beach-card').innerHTML = beachPopup(b);
     for (const s of area.spots) s.btn.setAttribute('aria-pressed', s.b === b);
+    drawing.names();
     for (const tr of $('beach-table').querySelectorAll('tbody tr')) { const on = !!b && tr.dataset.key === b.key; tr.classList.toggle('on', on); if (on) tr.hidden = false; }
     for (const [key, m] of markersByKey) m.mark(!!b && key === b.key, !area.keys.has(key));
     if (b && view === 'clams' && !moving && !map.getBounds().contains([b.lat, b.lon])) map.panTo([b.lat, b.lon], { duration: 0.8 });
@@ -774,20 +775,139 @@
       '<text x="' + x + '" y="' + y + '" dy=".35em" text-anchor="middle">N</text>';
   }
 
+  /* Zooming a drawing. The picture grows and the dots keep their size, so crowded ones come apart and there is room for names.
+     At rest a drawing is part of the page: one finger scrolls past it, and so does scrolling down, as there is nothing to zoom out to. */
+  const drawing = (function () {
+    const see = $('art-view'), pts = new Map(), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    let z = 1, x = 0, y = 0, W = 0, ratio = 0.5, spots = [], gliding = 0, moved = 0, grip = null;
+    const most = () => clamp(2200 / W, 3, 5);   // small screens start smaller, so they go further in
+    const base = () => W * ratio, tall = (k) => Math.min(base() * k, Math.max(base(), 300));   // on a phone the window grows with the picture, up to 300 px
+    function set(nz, nx, ny) {
+      z = clamp(nz, 1, most()); if (z < 1.01) z = 1;
+      const H = tall(z);
+      x = clamp(nx, W - W * z, 0); y = clamp(ny, H - base() * z, 0);
+      see.style.setProperty('--z', z); see.style.setProperty('--x', x + 'px'); see.style.setProperty('--y', y + 'px');
+      see.style.height = z > 1 ? H + 'px' : '';
+      see.classList.toggle('zoomed', z > 1);
+      $('art-home').hidden = $('art-out').disabled = z === 1; $('art-in').disabled = z >= most() - 0.01;
+      names();
+    }
+    const zoomAt = (k, px, py) => { const to = clamp(z * k, 1, most()), f = to / z; set(to, px - (px - x) * f, py - (py - y) * f); };
+    function glide(nz, nx, ny) {
+      const id = ++gliding, from = [z, x, y], t0 = performance.now(), ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 450;
+      nz = clamp(nz, 1, most());
+      // Aim for one fixed point, so the way there is straight even as the size changes
+      (function step(t) {
+        if (id !== gliding) return;
+        const k = clamp((t - t0) / ms, 0, 1), e = k * k * (3 - 2 * k), now = from[0] * (nz / from[0]) ** e, w = Math.abs(nz - from[0]) < 0.001 ? e : (now - from[0]) / (nz - from[0]);
+        set(now, from[1] + (nx - from[1]) * w, from[2] + (ny - from[2]) * w);
+        if (k < 1) requestAnimationFrame(step);
+      })(t0);
+    }
+    const by = (k) => { const to = clamp(z * k, 1, most()), f = to / z, px = W / 2, py = tall(z) / 2; glide(to, px - (px - x) * f, tall(to) / 2 - (py - y) * f); };
+    const center = (s, to) => glide(to, W / 2 - s.x * W * to, tall(clamp(to, 1, most())) / 2 - s.y * base() * to);
+
+    // Names, once there is room: the chosen beach first, then open ones. Each keeps its side of the dot while it still fits there.
+    function names() {
+      const H = tall(z), at = spots.map((s) => [x + s.x * W * z, y + s.y * base() * z]), taken = [];
+      const rank = (s) => (s.b === picked ? 0 : goes(s.b) ? 1 : s.hidden ? 3 : 2);
+      for (const s of spots.slice().sort((a, b) => rank(a) - rank(b))) {
+        const i = spots.indexOf(s), [px, py] = at[i];
+        let side = '';
+        if (z >= 1.5 && px > 0 && px < W && py > 0 && py < H) {
+          const w = s.wide || (s.wide = s.tag.offsetWidth + 2), box = { r: [px + 11, py - 9], l: [px - 11 - w, py - 9], b: [px - w / 2, py + 10], t: [px - w / 2, py - 28] };
+          side = [s.side, 'r', 'l', 'b', 't'].find((k) => {
+            if (!k) return false;
+            const [a, b] = box[k];
+            return a > 3 && b > 3 && a + w < W - 3 && b + 18 < H - 3 && !(a + w > W - 92 && b < 72) && !(W < 600 && a < 78 && b < 48) &&   // clear of the compass, and of Reset on a phone
+              
+              !at.some(([u, v], j) => j !== i && u > a - 8 && u < a + w + 8 && v > b - 8 && v < b + 26) && !taken.some(([c, d, o]) => a < c + o + 4 && a + w + 4 > c && b < d + 20 && b + 20 > d);
+          }) || '';
+          if (side) taken.push([...box[side], w]);
+        }
+        if (side !== s.side) { s.side = side; s.tag.className = 'nm' + (side ? ' on ' + side : ''); }
+      }
+    }
+
+    const here = (e) => { const b = see.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    see.addEventListener('pointerdown', (e) => { if (e.button) return; if (!pts.size) moved = 0; pts.set(e.pointerId, here(e)); grip = null; gliding++; });
+    see.addEventListener('pointermove', (e) => {
+      const was = pts.get(e.pointerId), p = here(e);
+      if (!was) return;
+      pts.set(e.pointerId, p);
+      if (pts.size === 1) {
+        if (z === 1) return;
+        moved += Math.hypot(p[0] - was[0], p[1] - was[1]);
+        if (moved < 5) return;
+        if (!see.hasPointerCapture(e.pointerId)) see.setPointerCapture(e.pointerId);
+        set(z, x + p[0] - was[0], y + p[1] - was[1]);
+      } else if (pts.size === 2) {
+        moved = 99;
+        const [a, b] = [...pts.values()], g = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
+        if (grip) { x += g.c[0] - grip.c[0]; y += g.c[1] - grip.c[1]; zoomAt(g.d / Math.max(1, grip.d), ...g.c); }
+        grip = g;
+      }
+    });
+    const lift = (e) => { pts.delete(e.pointerId); grip = null; };
+    for (const n of ['pointerup', 'pointercancel']) window.addEventListener(n, lift);
+    see.addEventListener('click', (e) => { if (moved >= 5) { e.preventDefault(); e.stopPropagation(); } moved = 0; }, true);   // the end of a drag is not a tap on a dot
+    see.addEventListener('dragstart', (e) => e.preventDefault());
+    for (const n of ['touchstart', 'touchmove']) see.addEventListener(n, (e) => { if (e.cancelable && (e.touches.length > 1 || (z > 1 && n === 'touchmove'))) e.preventDefault(); }, { passive: false });
+    // Two fingers on a trackpad zoom, as on the map. Each swipe belongs to the drawing or to the page from start to finish:
+    // the page's if it began elsewhere, or began downward at rest, so nobody is caught on the way to the list.
+    let last = 0, mine = false;
+    window.addEventListener('wheel', (e) => {
+      const now = performance.now(), pinch = e.ctrlKey || e.metaKey;
+      if (now - last > 180 || pinch) mine = see.contains(e.target) && (pinch || z > 1 || e.deltaY < 0);
+      last = now;
+    }, { passive: true, capture: true });
+    see.addEventListener('wheel', (e) => {
+      if (!mine) return;
+      e.preventDefault(); gliding++;
+      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+      zoomAt(Math.exp(-(e.ctrlKey || e.metaKey ? clamp(dy, -30, 30) * 0.01 : clamp(dy, -120, 120) * 0.0028)), ...here(e));
+    }, { passive: false });
+    let grown = 1;   // Safari's trackpad pinch
+    see.addEventListener('gesturestart', (e) => { e.preventDefault(); grown = 1; gliding++; });
+    see.addEventListener('gesturechange', (e) => { e.preventDefault(); if (pts.size) return; zoomAt(e.scale / grown, ...here(e)); grown = e.scale; });
+    see.addEventListener('focusin', (e) => {   // tabbing to a dot that is out of sight
+      const s = spots.find((q) => q.btn === e.target);
+      if (!s || z === 1 || !e.target.matches(':focus-visible')) return;
+      const px = x + s.x * W * z, py = y + s.y * base() * z;
+      if (px < 16 || py < 16 || px > W - 16 || py > tall(z) - 16) center(s, z);
+    });
+    $('art-in').onclick = () => by(1.6); $('art-out').onclick = () => by(1 / 1.6); $('art-home').onclick = () => glide(1, 0, 0);
+    new ResizeObserver(() => { const w = see.clientWidth; if (!w || w === W) return; const f = W ? w / W : 1; W = w; set(z, x * f, y * f); }).observe(see);
+    return {
+      names,
+      /** A drawing has gone up: its shape and its dots. fresh: a different drawing, so start from the whole of it. */
+      hang(p, list, fresh) { ratio = p.height / p.width; spots = list; see.style.setProperty('--shape', p.width + '/' + p.height); W = see.clientWidth || W; if (fresh) { gliding++; set(1, 0, 0); } else set(z, x, y); },
+      /** Bring a beach chosen from the list into the clear: zoom only if other dots crowd it, move only if it is out of sight. */
+      show(b) {
+        const s = spots.find((q) => q.b === b);
+        if (!s || !W) return;
+        const near = Math.min(1e9, ...spots.filter((q) => q !== s).map((q) => Math.hypot((q.x - s.x) * W, (q.y - s.y) * base()))), px = x + s.x * W * z, py = y + s.y * base() * z;
+        if (near * z < 13) center(s, clamp(24 / Math.max(near, 1), Math.max(z, 1.6), most()));
+        else if (px < 16 || py < 16 || px > W - 16 || py > tall(z) - 16) center(s, z);
+      }
+    };
+  })();
+
   function drawScene(a) {
     const p = scenes[a.id];
     a.spots = [];
     $('pins').replaceChildren();
     $('art').hidden = !p;
     $('art-none').hidden = !!p;
-    $('art-key').hidden = !p;
+    $('art-key').hidden = $('art-tools').hidden = !p;
     if (!p) return;
     $('compass').innerHTML = compass(p);
     const src = 'images/scenes/' + a.id + '.webp?v=' + p.v, old = $('art-img');   // ?v= so a phone never keeps an old drawing
     const world = 256 * 2 ** p.zoom, N = Math.sqrt(p.seen.length);
     const inBox = (lat, lon) => { const s = Math.sin(lat * Math.PI / 180); return [(lon + 180) / 360 * world - p.x0, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * world - p.y0]; };
     const onArt = (gx, gy) => [0, 1].map((i) => p.origin[i] + gx * p.perX[i] + gy * p.perY[i]);
-    if (old.getAttribute('src') !== src) {
+    const fresh = old.getAttribute('src') !== src;
+    if (fresh) {
       // A new picture each time, never the old one stretched to fit. Until it is ready, the area's own outline shimmers in its place.
       const img = new Image(), art = $('art');
       img.id = 'art-img'; img.width = p.width; img.height = p.height;
@@ -809,12 +929,15 @@
       btn.setAttribute('aria-label', b.name + ', ' + statusLabel(b).toLowerCase());
       btn.style.left = x * 100 + '%'; btn.style.top = y * 100 + '%';
       btn.addEventListener('click', () => pickBeach(b));
-      $('pins').append(btn);
-      a.spots.push({ b, btn, y, hidden: seen === '0' });
+      const tag = document.createElement('span');
+      tag.className = 'nm'; tag.textContent = b.name; tag.setAttribute('aria-hidden', 'true'); tag.style.left = btn.style.left; tag.style.top = btn.style.top;
+      $('pins').append(btn, tag);
+      a.spots.push({ b, btn, tag, side: '', x, y, hidden: seen === '0' });
     }
     const has = { open: 0, cond: 0, tox: 0, behind: 0 };   // only what this drawing shows
     for (const s of a.spots) { has[s.b.kind] = 1; if (s.hidden) has.behind = 1; }
     for (const el of $('art-key').children) el.hidden = !has[el.dataset.kind];
+    drawing.hang(p, a.spots, fresh);
   }
 
   /* ---------- razor clams ---------- */
