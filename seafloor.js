@@ -16,6 +16,11 @@
   const shine = (on) => stage.classList.toggle('waiting', on);   // the shimmer while the first seafloor loads
   const say = (text) => { const w = $id('sea-wait'); w.hidden = !text; if (text) w.textContent = text; };
 
+  // The closures switch, which holds from one seafloor to the next: off lifts the hatching, to look for good ground ahead of a season
+  let closures = true;
+  $id('shut').onclick = () => { closures = !closures; tell(); if (now) now.unveil(); };
+  function tell() { $id('shut').setAttribute('aria-checked', closures); $id('shut').title = closures ? 'Hide closures' : 'Show closures'; $id('shut-key').classList.toggle('faint', !closures); }
+
   // The whole region, coarse, to set dimmed around the seafloor on show (scripts/bake-around.mjs). Heights in feet, row 0 north.
   const AROUND = [-124.3, 46.9, -121.9, 49.1];
   let region;
@@ -130,7 +135,7 @@
   void main(){ g=p.xy; s=side; z=p.z; gl_Position=m*vec4(p.xy*place.x+place.yz,p.z,1.); }`;
   const FS = `#version 300 es
   precision highp float; in vec2 g; in float s; in float z; out vec4 o;
-  uniform sampler2D hs, zones, good; uniform vec2 size, band; uniform float aspect, base, zoom, dpr, relief, wide, fly, here; uniform vec4 boxA, boxB;
+  uniform sampler2D hs, zones, good; uniform vec2 size, band; uniform float aspect, base, zoom, dpr, relief, wide, fly, here, closed; uniform vec4 boxA, boxB;
   const vec3 INK=vec3(.18,.29,.18), CREAM=vec3(.961,.941,.902), GOLD=vec3(.949,.737,.259), CORAL=vec3(.878,.478,.353);
   float at(vec2 u){ return texture(hs,u).r; }
   float soft(vec2 u){ vec2 t=.75/size; return .25*(at(u+vec2(t.x,t.y))+at(u+vec2(-t.x,t.y))+at(u+vec2(t.x,-t.y))+at(u-t)); }
@@ -160,7 +165,7 @@
       c=d<30.?w0:d<100.?w1:d<200.?w2:d<350.?w3:d<500.?w4:w5;
       float a=fwidth(d);
       float in_=smoothstep(band.x-a,band.x+a,d)*(1.-smoothstep(band.y-a,band.y+a,d));
-      vec4 zn=texture(zones,u);                                      // r: closed, g: boundary, b: crabbing water
+      vec4 zn=texture(zones,u); zn.r*=closed;                                      // r: closed, g: boundary, b: crabbing water
       float gd=smoothstep(.46,.54,texture(good,u).r)*in_*zn.b*(1.-zn.r);   // good ground is full gold, the rest of the pot depths only a tint
       c=mix(c,GOLD,in_*.24*zn.b); c=mix(c,GOLD,gd*.72);
       c=mix(c,INK,dark*.17); c=mix(c,CREAM,bright*.42);
@@ -180,7 +185,7 @@
     o=vec4(dim(c),1.);
   }`;
   let prog, U = {}, count, dirty = false, band = [20, 80];
-  let block, wide = null, shown = 0, fly = 0, boxB = [0, 0, 1, 1];   // wide: the region around; shown: how far it has faded in; fly: how far on the way to boxB
+  let block, wide = null, shown = 0, veil = closures ? 1 : 0, fly = 0, boxB = [0, 0, 1, 1];   // wide: the region around; shown: how far it has faded in; fly: how far on the way to boxB
   function mesh(v, ix) {
     const a = gl.createVertexArray(); gl.bindVertexArray(a);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
@@ -217,7 +222,7 @@
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     gl.useProgram(prog);
-    for (const n of ['m', 'hs', 'zones', 'size', 'band', 'aspect', 'base', 'zoom', 'dpr', 'good', 'place', 'relief', 'wide', 'fly', 'here', 'boxA', 'boxB']) U[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['m', 'hs', 'zones', 'size', 'band', 'aspect', 'base', 'zoom', 'dpr', 'good', 'place', 'relief', 'wide', 'fly', 'here', 'closed', 'boxA', 'boxB']) U[n] = gl.getUniformLocation(prog, n);
     const nx = innerWidth < 700 ? 300 : 560, ny = Math.round(nx * aspect), v = [], ix = [];
     for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = i / nx, y = j / ny * aspect; v.push(x, y, rise(height(x, y)), 0); }
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; ix.push(a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1); }
@@ -326,7 +331,7 @@
       gl.uniform4f(U.boxA, ...A); gl.uniform4f(U.boxB, ...B); gl.uniform1f(U.wide, isWide); gl.uniform1f(U.relief, isWide ? w / (place[0] * GW) : 1);
       gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, 0);
     };
-    gl.uniform1f(U.fly, fly); gl.uniform1f(U.here, 1);
+    gl.uniform1f(U.fly, fly); gl.uniform1f(U.closed, veil); gl.uniform1f(U.here, 1);
     paint(block, count, 0, 1, GW, GH, aspect, [1, 0, 0], own, boxB, 0);
     if (wide && shown > 0) { gl.uniform1f(U.here, shown); paint(wide.mesh, wide.count, 3, 4, wide.w, wide.h, wide.aspect, wide.place, wide.into(own), wide.into(boxB), 1); }
     $('north').style.transform = 'rotate(' + view.turn + 'deg)';
@@ -383,7 +388,7 @@
   const put = (el, [x, y]) => { const [px, py] = project([x, y, rise(height(x, y))]); el.style.transform = 'translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px)'; el.hidden = px < 0 || py < 0 || px > W || py > Ht; };
   // Where the buttons are, as [x, y, half width, half height plus half a name], so no name hides under one
   let controls = [];
-  const findControls = () => { const o = canvas.getBoundingClientRect(); controls = [...document.querySelectorAll('#flip, .tools button, #help summary')].map((e) => e.getBoundingClientRect()).filter((b) => b.width).map((b) => [b.left - o.left + b.width / 2, b.top - o.top + b.height / 2, b.width / 2 + 3, b.height / 2 + 11]); };
+  const findControls = () => { const o = canvas.getBoundingClientRect(); controls = [...document.querySelectorAll('#flip, .tools button, #help summary, #shut')].map((e) => e.getBoundingClientRect()).filter((b) => b.width).map((b) => [b.left - o.left + b.width / 2, b.top - o.top + b.height / 2, b.width / 2 + 3, b.height / 2 + 11]); };
   const sign = (name, lat, lon, tier) => {
     const el = document.createElement('div'), at = ground(lat, lon); el.className = tier ? 'sign small' : 'sign';
     el.append(Object.assign(document.createElement('span'), { textContent: name })); el.hidden = true; $('over').append(el);
@@ -409,13 +414,16 @@
     const h = height(...p);
     if (!keep) { tip.hidden = false; tip.textContent = words(h); tip.style.left = Math.min(W - tip.offsetWidth - 6, px + 14) + 'px'; tip.style.top = Math.max(6, py - 34) + 'px'; return; }
     pot = p; $('pot').removeAttribute('hidden');
+    card(); ask();
+  }
+  function card() {
+    const p = pot, h = height(...p);
     const [lat, lon] = latlon(...p), wet = h <= 0, fits = wet && -h >= band[0] && -h <= band[1], shut = wet && shutAt(p), what = fits && judge(p), high = AREA.high - h;
     $('spot').innerHTML = '<div class="sp"><p class="id"><span>' + lat.toFixed(4) + 'N ' + Math.abs(lon).toFixed(4) + 'W</span></p><p class="name">' + words(h) + '</p><p class="status">' +
-      (!wet ? '' : shut ? 'Closed to crabbing' : !fits ? 'Outside your pot depths' : what.good ? '<i class="pin open"></i>Good ground' : 'In your pot depths') + '</p>' +
-      (fits && !shut ? '<ul class="why">' + what.says.map(([ok, t]) => '<li class="' + (ok ? 'yes' : 'no') + '">' + t + '</li>').join('') + '</ul>' : '') +
-      (wet ? '<p class="st">' + Math.round(high) + ' ft at high tide' + (fits && !shut ? '. Use at least ' + Math.ceil(high * 4 / 15) * 5 + ' ft of line' : '') + '.</p>' : '') + (fits && !shut ? '<p class="st" id="slack"></p>' : '') + '</div>';
+      (!wet ? '' : shut && closures ? 'Closed to crabbing' : (!fits ? 'Outside your pot depths' : what.good ? '<i class="pin open"></i>Good ground' : 'In your pot depths') + (shut ? ', closed now' : '')) + '</p>' +
+      (fits && !(shut && closures) ? '<ul class="why">' + what.says.map(([ok, t]) => '<li class="' + (ok ? 'yes' : 'no') + '">' + t + '</li>').join('') + '</ul>' : '') +
+      (wet ? '<p class="st">' + Math.round(high) + ' ft at high tide' + (fits && !(shut && closures) ? '. Use at least ' + Math.ceil(high * 4 / 15) * 5 + ' ft of line' : '') + '.</p>' : '') + (fits && !shut ? '<p class="st" id="slack"></p>' : '') + '</div>';
     if (fits && !shut) slack(p); else slackFor++;
-    ask();
   }
 
   /* ---------- hands ---------- */
@@ -529,7 +537,17 @@
   drawZones(geo, cfg); weigh(more); moreSigns(names); build();
   if (region) { surround(region); shown = 1; }
   const watch = new ResizeObserver(() => { findControls(); ask(); }); findControls();
-  now = { id: ID, toward(x) { rest = x; ask(); }, Q: () => Q, QW, QH, aspect, shutAt, look, view, pick, height, latlon, project, end() { over = true; gliding++; watch.disconnect(); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }, canvas, floor: (x, y) => latlon(...floorAt(x, y)), fly: flight, ready: () => !!wide && !over };
+  // Is any of this water closed? Without that there's nothing to switch
+  const px = zones.getContext('2d').getImageData(0, 0, zones.width, zones.height).data;
+  let any = false;
+  for (let y = 4; y < zones.height && !any; y += 8) for (let x = 4; x < 1024; x += 8) if (px[(y * 1024 + x) * 4] > 128 && height((x + 0.5) / 1024, (1 - (y + 0.5) / zones.height) * aspect) < 0) { any = true; break; }
+  $('shut').hidden = !any; tell();
+  function unveil() {
+    const from = veil, to = closures ? 1 : 0, t0 = performance.now();
+    (function step(t) { const k = clamp((t - t0) / 250, 0, 1); veil = from + (to - from) * k; ask(); if (k < 1 && !over) requestAnimationFrame(step); })(t0);
+    if (pot) card();
+  }
+  now = { id: ID, unveil, toward(x) { rest = x; ask(); }, Q: () => Q, QW, QH, aspect, shutAt, look, view, pick, height, latlon, project, end() { over = true; gliding++; watch.disconnect(); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }, canvas, floor: (x, y) => latlon(...floorAt(x, y)), fly: flight, ready: () => !!wide && !over };
   if (near) Object.assign(view, lean(HOME, ground(...near), aspect));
   draw();
   $('sea-wait').hidden = true; shine(false);

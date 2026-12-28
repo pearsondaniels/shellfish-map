@@ -53,6 +53,7 @@
       <button type="button" id="home">Reset</button>
       <svg id="north" viewBox="0 0 14 22" role="img" aria-label="North"><path d="M7 1 L12 11 L7 8.5 L2 11 Z" fill="#2E4A2E"/><text x="7" y="21" text-anchor="middle" font-size="10" fill="#2E4A2E" font-family="Hanken Grotesk">N</text></svg>
     </div>
+    <button type="button" id="shut" role="switch" aria-checked="true" hidden>Closures<i></i></button>
     <details id="help"><summary aria-label="How to use the seafloor">?</summary><div><p><span class="mouse">Point anywhere for a depth. Click to mark a spot.<br>Pinch to zoom. Hold Shift to turn.</span><span class="touch">Tap for a depth. Drag to move.<br>Two fingers: twist to turn, slide up or down to tilt, pinch to zoom.</span></p></div></details>
     <div id="spot" class="specimen"></div></div></div>
       <div class="legend" id="legend">
@@ -75,7 +76,7 @@
       <div class="legend"><span><i class="sw" style="background:#CDD9BC"></i>your pot depths</span><span><i class="sw" style="background:#E9C065"></i>good ground</span></div></div>
       <div class="range"><p class="label"><span>Water Depth</span><span>0 to 500 ft+</span></p>
       <div class="slot"><i class="tints"></i></div>
-      <div class="legend"><span><i class="sw shut"></i>closed to crabbing</span></div></div>
+      <div class="legend"><span id="shut-key"><i class="sw shut"></i>closed to crabbing</span></div></div>
       <p class="note">Not for navigation. Good ground is a place to start, not a record of catches.</p>
       <details class="note"><summary>About these depths</summary>
       <p>Depths are from NOAA’s 2023 survey model, in feet below average low tide. Slopes are drawn 9 times steeper than life. Lines are where crab areas meet.</p>
