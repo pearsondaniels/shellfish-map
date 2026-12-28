@@ -381,11 +381,13 @@ footer h2 { font-size: 13.5px; font-weight: 500; letter-spacing: 0; color: var(-
 #over { position: absolute; inset: 0; pointer-events: none; }
 #over { transition: opacity .25s; }
 .stage:has(#sea-wait:not([hidden])) :is(#sea, #over) { opacity: 0; transition: none; pointer-events: none; }   /* the canvas is black until its first drawing */
-/* Until then the block's own outline shimmers, as the clam drawings do */
-#sea-shine { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; pointer-events: none; background: linear-gradient(100deg, var(--sea-2) 35%, var(--sea-1) 50%, var(--sea-2) 65%) 0 0 / 250% 100%; }
-.stage.waiting #sea-shine { opacity: 1; transition: none; animation: shimmer 1.3s linear infinite; }
+/* Until then a floor of tiles shimmers across the frame, every other one in turn. Only opacity moves, so it keeps going while the seafloor is being worked out. */
+#sea-shine { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.stage.waiting #sea-shine { opacity: 1; transition: none; }
+#sea-shine i { position: absolute; background: var(--sea-3); opacity: .12; --dim: .1; --lit: .38; } #sea-shine .own { opacity: .5; --dim: .38; --lit: .95; }
+.stage.waiting #sea-shine i { animation: tile .8s ease-in-out infinite alternate; } @keyframes tile { from { opacity: var(--dim); } to { opacity: var(--lit); } }
 .stage.waiting #sea-wait { opacity: 0; }   /* still read out by screen readers */
-@media (prefers-reduced-motion: reduce) { .stage.waiting #sea-shine { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .stage.waiting #sea-shine i { animation: none; } }
 .stage:has(#sea-wait:not([hidden])) :is(.tools, #spot, #help, #shut) { display: none; }
 .sign { position: absolute; left: 0; top: 0; }
 .sign span { position: absolute; transform: translate(-50%, -50%); padding: 0 5px 1px; white-space: nowrap; font: 500 12px/1.35 var(--font); background: rgba(245,240,230,.86); border-radius: 5px; }

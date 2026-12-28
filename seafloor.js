@@ -107,9 +107,22 @@
     mvp = new Float32Array([sx * r[0], sy * u[0], -A * f[0], f[0], sx * r[1], sy * u[1], -A * f[1], f[1], sx * r[2], sy * u[2], -A * f[2], f[2], -sx * dot(r, eye), -sy * dot(u, eye), A * dot(f, eye) + B, -dot(f, eye)]);
   }
   const project = (p) => { const m = mvp, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; return [((m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w + 1) / 2 * W, (1 - (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w) / 2 * Ht, w]; };
-  // Until the drawing is ready, the outline of its block shimmers in its place
+  // Until the drawing is ready, a floor of tiles in the same perspective shimmers across the whole frame, every other one in turn;
+  // the four where the drawing will be are stronger
   camera();
-  $('sea-shine').style.clipPath = 'polygon(' + [[0, 0], [1, 0], [1, aspect], [0, aspect]].map(([x, y]) => project([x, y, 0]).slice(0, 2).map((v) => v.toFixed(1) + 'px').join(' ')).join(',') + ')';
+  if (!landed) {
+    const floor = document.createDocumentFragment(), tw = 0.5, th = aspect / 2;
+    for (let j = -5; j < 7; j++) for (let i = -6; i < 8; i++) {
+      const pts = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([x, y]) => [x * tw, y * th]);
+      const at = pts.map(([x, y]) => project([x, y, 0])), xs = at.map((p) => p[0]), ys = at.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
+      if (at.some((p) => p[2] < 0.05) || x1 < 0 || y1 < 0 || x0 > W || y0 > Ht) continue;   // behind the camera, or out of the frame
+      const el = document.createElement('i');
+      el.className = i >= 0 && i < 2 && j >= 0 && j < 2 ? 'own' : '';
+      el.style.cssText = 'left:' + x0 + 'px;top:' + y0 + 'px;width:' + (x1 - x0) + 'px;height:' + (y1 - y0) + 'px;clip-path:polygon(' + at.map((p) => (p[0] - x0).toFixed(1) + 'px ' + (p[1] - y0).toFixed(1) + 'px').join(',') + ');animation-delay:' + (-((i + j) & 1) * 0.8 - (i - j + 12) * 0.05).toFixed(2) + 's';
+      floor.append(el);
+    }
+    $('sea-shine').replaceChildren(floor);
+  }
   shine(!landed);
   const ray = (px, py) => { const sx = (px / W * 2 - 1) * LENS * W / Ht, sy = (1 - py / Ht * 2) * LENS; return unit(basis.f.map((v, i) => v + basis.r[i] * sx + basis.u[i] * sy)); };
   function pick(px, py) {   // walk the ray down to the drawn surface
