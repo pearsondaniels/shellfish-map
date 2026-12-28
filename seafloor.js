@@ -331,12 +331,14 @@
     if (wide && shown > 0) { gl.uniform1f(U.here, shown); paint(wide.mesh, wide.count, 3, 4, wide.w, wide.h, wide.aspect, wide.place, wide.into(own), wide.into(boxB), 1); }
     $('north').style.transform = 'rotate(' + view.turn + 'deg)';
     if (leaving) return;
-    const taken = signpost();   // a name that would land on the signpost or on a name already placed waits until you zoom in
+    const taken = [...signpost(), ...controls];   // a name that would land on the signpost or on a name already placed waits until you zoom in
     for (const s of signs) {
+      if (view.zoom < s.from) { s.el.hidden = true; continue; }
       put(s.el, s.at);
       if (s.el.hidden) continue;
       const [x, y] = project([s.at[0], s.at[1], rise(height(...s.at))]), w = s.half || (s.half = s.el.firstChild.offsetWidth / 2 + 3);
-      if (taken.some((t) => Math.abs(t[0] - x) < t[2] + w && Math.abs(t[1] - y) < (t[3] || 19))) s.el.hidden = true; else taken.push([x, y, w]);
+      if (s.tier && (x < w + 4 || x > W - w - 4 || y < 13 || y > Ht - 13)) { s.el.hidden = true; continue; }   // no half names at the edge
+      if (taken.some((t) => Math.abs(t[0] - x) < t[2] + w + (s.tier ? 14 : 0) && Math.abs(t[1] - y) < (t[3] || 19) + (s.tier ? 8 : 0))) s.el.hidden = true; else taken.push([x, y, w]);
     }
     if (pot) buoy();
   }
@@ -379,7 +381,23 @@
   }
   const ask = () => { if (!dirty) { dirty = true; requestAnimationFrame(draw); } };
   const put = (el, [x, y]) => { const [px, py] = project([x, y, rise(height(x, y))]); el.style.transform = 'translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px)'; el.hidden = px < 0 || py < 0 || px > W || py > Ht; };
-  const signs = PLACES.map(([name, lat, lon]) => { const el = document.createElement('div'); el.className = 'sign'; el.innerHTML = '<span></span>'; el.firstChild.textContent = name; el.hidden = true; $('over').append(el); return { el, at: ground(lat, lon) }; });
+  // Where the buttons are, as [x, y, half width, half height plus half a name], so no name hides under one
+  let controls = [];
+  const findControls = () => { const o = canvas.getBoundingClientRect(); controls = [...document.querySelectorAll('#flip, .tools button, #help summary')].map((e) => e.getBoundingClientRect()).filter((b) => b.width).map((b) => [b.left - o.left + b.width / 2, b.top - o.top + b.height / 2, b.width / 2 + 3, b.height / 2 + 11]); };
+  const sign = (name, lat, lon, tier) => {
+    const el = document.createElement('div'), at = ground(lat, lon); el.className = tier ? 'sign small' : 'sign';
+    el.append(Object.assign(document.createElement('span'), { textContent: name })); el.hidden = true; $('over').append(el);
+    return { el, at, tier, from: [0, 1.35, 2, 3][tier] };   // from: how far in you must be to see it
+  };
+  const signs = PLACES.map(([name, lat, lon]) => sign(name, lat, lon, 0));
+  // Official names (data/names) that come up as you zoom in, in order of importance; only those by the water
+  function moreSigns(list) {
+    const deg = (E0 - W0) * 82000;   // the block's width in yards, near enough
+    for (const [name, lat, lon, tier] of list) {
+      const [x, y] = ground(lat, lon), by = (yards) => { for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, X = x + Math.cos(a) * yards / deg, Y = y + Math.sin(a) * yards / deg; if (X > 0 && X < 1 && Y > 0 && Y < aspect && height(X, Y) < -3) return true; } return false; };
+      if (x > 0.01 && x < 0.99 && y > 0.01 && y < aspect - 0.01 && (height(x, y) < -3 || by(250) || by(600) || by(1100))) signs.push(sign(name, lat, lon, tier));
+    }
+  }
 
   /* ---------- reading depths ---------- */
   let pot = null;
@@ -498,7 +516,7 @@
   /* ---------- start ---------- */
   const image = new Image();
   image.src = 'images/seafloor/' + ID + '.png';
-  const [, geo, cfg, more] = await Promise.all([image.decode(), json('data/crab-areas.geojson'), json('data/crab-seasons.json'), json('data/ground/' + ID + '.json').catch(() => ({ bed: [], eel: [], now: [] }))]);
+  const [, geo, cfg, more, names] = await Promise.all([image.decode(), json('data/crab-areas.geojson'), json('data/crab-seasons.json'), json('data/ground/' + ID + '.json').catch(() => ({ bed: [], eel: [], now: [] })), json('data/names/' + ID + '.json').catch(() => [])]);
   await landed;   // the heavy work waits until the camera has arrived
   const region = landed && await around().catch(() => null);
   if (!current()) return;
@@ -508,9 +526,9 @@
   const d = g.getImageData(0, 0, GW, GH).data;
   for (let i = 0; i < H.length; i++) H[i] = (d[i * 4] * 256 + d[i * 4 + 1]) / 5 + (AREA.zero || -1000);
   BASE = rise(H.reduce((a, b) => Math.min(a, b)) - 90);
-  drawZones(geo, cfg); weigh(more); build();
+  drawZones(geo, cfg); weigh(more); moreSigns(names); build();
   if (region) { surround(region); shown = 1; }
-  const watch = new ResizeObserver(ask);
+  const watch = new ResizeObserver(() => { findControls(); ask(); }); findControls();
   now = { id: ID, toward(x) { rest = x; ask(); }, Q: () => Q, QW, QH, aspect, shutAt, look, view, pick, height, latlon, project, end() { over = true; gliding++; watch.disconnect(); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }, canvas, floor: (x, y) => latlon(...floorAt(x, y)), fly: flight, ready: () => !!wide && !over };
   if (near) Object.assign(view, lean(HOME, ground(...near), aspect));
   draw();
