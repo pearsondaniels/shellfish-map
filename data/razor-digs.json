@@ -1,7 +1,7 @@
 {
   "_readme": "Razor clam digs, copied from https://wdfw.wa.gov/fishing/shellfishing-regulations/razor-clams. scripts/update_digs.py refreshes this file daily. 'status' is 'approved' or 'tentative' as WDFW labels them. Times are the listed low tide (Pacific), heights in feet. Beach ids match data/razor-beaches.geojson. A beach's 'note' shows when it has no digs; 'closed' marks beaches WDFW has shut (toxins, low stocks).",
   "announced": "2026-12-16",
-  "checked": "2026-12-27",
+  "checked": "2026-12-28",
   "source": "https://wdfw.wa.gov/fishing/shellfishing-regulations/razor-clams",
   "hours": "Noon to midnight on PM-tide digs. Best 1–2 hours before low tide.",
   "beaches": [
