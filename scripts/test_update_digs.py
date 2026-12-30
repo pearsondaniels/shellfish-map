@@ -26,6 +26,16 @@ class Parsing(unittest.TestCase):
     def test_tentative(self):
         self.assertEqual(parse(page(['Dec. 28, Monday, 12:02 p.m.; 0.1 feet; Copalis'], 'Below are additional tentative dates:'))[1][0]['status'], 'tentative')
 
+    def test_date_in_time_tag(self):
+        tag = '<div class="views-field views-field-field-date-published"><strong class="field-content"><time datetime="%sT12:00:00Z">Dec 29, 2026</time></strong></div>'
+        plain = page(['Jan. 5, Tuesday, 5:10 p.m.; 0.0 feet; Twin Harbors'], date='')
+        announced, digs, _ = parse(plain.replace('<main>', '<main>' + tag % '2026-12-29'))
+        self.assertEqual((announced, digs[0]['date']), (dt.date(2026, 12, 29), '2027-01-05'))
+        for name, extra in {'two dates': tag % '2026-12-29' + tag % '2026-12-16', 'impossible date': tag % '2026-13-29',
+                            'some other time tag': '<p><time datetime="2026-12-29T12:00:00Z">Dec 29, 2026 update</time></p>'}.items():
+            with self.subTest(name), self.assertRaises(Unsure):
+                parse(plain.replace('<main>', '<main>' + extra))
+
     def test_stops_when_unsure(self):
         good = 'Dec. 28, Monday, 5:02 p.m.; -1.3 feet; Copalis'
         for name, args in {

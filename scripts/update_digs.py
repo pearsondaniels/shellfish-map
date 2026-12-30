@@ -47,7 +47,16 @@ def blocks(page):
     return out
 
 
-def announced_on(items):
+def announced_on(page, items):
+    """The news release's date: a <time> tag beside the headline, or (before Dec. 29, 2026) a paragraph of its own."""
+    tags = set(re.findall(r'field-date-published\b[^>]*>\s*(?:<(?!time\b)[^>]*>\s*)*<time\b[^>]*\bdatetime="(\d{4}-\d\d-\d\d)', page))
+    if len(tags) > 1:
+        raise Unsure(f'more than one announcement date: {sorted(tags)}')
+    if tags:
+        try:
+            return dt.date.fromisoformat(tags.pop())
+        except ValueError as e:
+            raise Unsure(f'impossible announcement date: {e}')
     for _, text in items:
         m = re.fullmatch(MONTH + r' (\d{1,2}), (20\d\d)', text)
         if m:
@@ -91,7 +100,7 @@ def parse_dig(text, announced):
 
 def parse(page):
     items = blocks(page)
-    announced = announced_on(items)
+    announced = announced_on(page, items)
     digs, intro = [], ''
     for tag, text in items:
         if tag != 'li':
